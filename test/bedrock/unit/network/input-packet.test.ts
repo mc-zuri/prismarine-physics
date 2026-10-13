@@ -44,6 +44,14 @@ describe('bedrock network/input-packet', () => {
     assert.strictEqual((buildPlayerAuthInput(p, 1).position as { y: number }).y, f(2 + 1))
   })
 
+  it('reports the feet plus the eyes without a box state, and a step\'s reported height', () => {
+    const bare = player([0, 2, 0])
+    delete bare.bedrock
+    assert.strictEqual((buildPlayerAuthInput(bare, 1).position as { y: number }).y, f(2 + 1))
+    const stepped = player([0, 2.5, 0], { bedrock: { reportedY: 2 } })
+    assert.strictEqual((buildPlayerAuthInput(stepped, 1).position as { y: number }).y, f(2 + 1))
+  })
+
   it('builds a packet before any tick with zero move vectors', () => {
     const packet = buildPlayerAuthInput(player()) as Record<string, any>
     assert.deepStrictEqual([packet.move_vector, packet.raw_move_vector, packet.analogue_move_vector], [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }])

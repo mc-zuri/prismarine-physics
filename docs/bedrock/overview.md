@@ -110,9 +110,11 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   is the one the landing stands on among the move's collision boxes (slime bounces fully, a bed three quarters),
   a landing slower than 0.08 does not bounce, and the landing tick's gravity is corrected for the part of the fall
   spent reaching the block;
-- a step's reported height: before 1.17.0 the input reports the step sliding up (the height before it on the step's
-  tick, then 0.4 of what is left a tick); from 1.17.0 to 1.20.70 the input of a step's tick reports the height the
-  tick started from; from 1.20.70 the height the step reached;
+- a step's reported height: before 1.17.0 the input reports the step sliding up (the eyes less what is left below,
+  the step's height on its tick, then 0.4 of it a tick, without end); from 1.17.0 to 1.20.70 the input of a step's
+  tick reports the height the tick started from; from 1.20.70 the height the step reached;
+- before 1.17.0 an auto jump at a block a step climbs is taken by the step: the player leaves the ground without
+  rising (1.16.201 does not report the jump's start);
 - the sprint: before 1.20.60 the air acceleration is 0.026 and follows the sprint the client decided the tick
   before; from 1.20.60 to 1.20.80 a sprint started on the ground speeds the travel from the next tick;
 - swimming: before 1.20.30 a start or stop only asks the server, whose restated flag starts or stops it;

@@ -87,6 +87,14 @@ export function inputFlags (entity: Player, rules: InputRules = {}): Set<string>
 
 const NO_INPUT = { move: { x: 0, z: 0 }, rawMove: { x: 0, z: 0 }, analog: { x: 0, z: 0 } }
 
+// The eye height the input reports: the feet (or the height a step reported, `reportedY`) plus the eyes, less what a
+// step still slides up (before 1.17.0, `stepSlide`).
+function eyeY (entity: Player, eyeHeight: number): number {
+  const st = entity.bedrock
+  if (st?.stepSlide) return f(f(f(entity.pos.y) + f(eyeHeight)) - st.stepSlide)
+  return f(f(st?.reportedY ?? entity.pos.y) + f(eyeHeight))
+}
+
 // The packet, in bedrock-protocol's field names (the caller adds `tick` and, where the version has them, the presence
 // flags). The position is the eye position, `delta` the velocity after friction, the rotation the tick's; the camera
 // orientation is the look direction (the client's camera follows it within 1e-3), the head yaw the yaw.
@@ -116,7 +124,7 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
   return {
     pitch,
     yaw,
-    position: { x: f(entity.pos.x), y: f(f(entity.bedrock?.reportedY ?? entity.pos.y) + f(eyeHeight)), z: f(entity.pos.z) },
+    position: { x: f(entity.pos.x), y: eyeY(entity, eyeHeight), z: f(entity.pos.z) },
     move_vector: { x: input.move.x, z: input.move.z },
     head_yaw: yaw,
     // (in bit order, as the client lists them from 1.26.40)

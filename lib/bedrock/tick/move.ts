@@ -20,7 +20,6 @@ const MIN_BOUNCE_SPEED = f(0.080000117)
 const MOVE_CAP = 500
 // Before 1.17.0: what is left of a step's slide after a tick, and below which it has ended.
 const STEP_SLIDE_KEEP = f(0.4)
-const STEP_SLIDE_END = 0.000001
 const MAX_MOVE_LENGTH = 16
 
 // A move with any lane beyond 500 (an infinity, not a NaN), or of an immobile player, is dropped.
@@ -88,12 +87,11 @@ export function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const limit = moveDepenetrationLimit(ctx.world, aabb, bits)
   tick.applied = moveWithCollisions(ctx.world, aabb.clone(), tick.requested, !!entity.onGround, ctx.settings.stepHeight, !!st.input!.sneaking, limit, report, { leatherBoots: !!entity.leatherBoots, fallDistance: st.fallDistance || 0 })
   // (before 1.17.0 the input reports the height a step slides up to: the step's tick the height before it, each tick
-  // after 0.4 of what was left below; from 1.17.0 to 1.20.70 the input of a tick that stepped reports the height the
-  // tick started from)
+  // after 0.4 of what was left below, without end (the input packet subtracts it); from 1.17.0 to 1.20.70 the input
+  // of a tick that stepped reports the height the tick started from)
   if (ctx.stepSlides) {
-    const slide = f(f((st.stepSlide || 0) * STEP_SLIDE_KEEP) + (report.stepUp || 0))
-    st.stepSlide = slide > STEP_SLIDE_END ? slide : 0
-    st.reportedY = st.stepSlide ? f(f(entity.pos.y + tick.applied.y) - st.stepSlide) : undefined
+    st.stepSlide = f(f((st.stepSlide || 0) * STEP_SLIDE_KEEP) + (report.stepUp || 0))
+    st.reportedY = undefined
   } else {
     st.reportedY = ctx.stepReportLags && report.stepUp ? f(entity.pos.y) : undefined
   }
@@ -145,6 +143,9 @@ export function settleCollisions (ctx: Ctx, entity: Simulated, tick: TickState):
   entity.isCollidedHorizontally = xCollided || zCollided
   entity.isCollidedVertically = yCollided
   entity.onGround = yCollided ? requested.y < 0 : (tick.startedOnGround && requested.y === 0)
+  // (before 1.17.0 an auto jump a sliding step took leaves the ground)
+  if (st.slideJump) entity.onGround = false
+  st.slideJump = false
   if (tick.slowed) vel.set(0, 0, 0)
   entity.isInWeb = tick.slowdowns.has('web')
 }

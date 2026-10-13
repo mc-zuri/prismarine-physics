@@ -114,6 +114,8 @@ export interface BedrockState {
   reportedY?: number | undefined
   // before 1.17.0: how far below the position the reported height still is, sliding up after a step
   stepSlide?: number | undefined
+  // before 1.17.0: an auto jump taken by a sliding step, the player off the ground after the tick's move
+  slideJump?: boolean | undefined
   // the sprint the client's own decision left last tick
   decidedSprinting?: boolean | undefined
   // the box's height, and the position it was last built or moved to (a position that differs means something
@@ -351,6 +353,8 @@ export interface Ctx {
   sprintLags?: boolean | undefined
   // before 1.17.0: the input reports a step sliding up, 0.4 of what is left of it a tick
   stepSlides?: boolean | undefined
+  // 1.16.201: an auto jump while a step slides up leaves the ground without rising
+  slideHoldsJump?: boolean | undefined
   // before 1.20.30: a start or stop of swimming only asks the server, which makes it with its restated flag
   swimAwaitsServer?: boolean | undefined
   // before 1.20.10: a pose change moves the box's top only (x and z are not derived again)

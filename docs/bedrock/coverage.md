@@ -83,7 +83,6 @@ bedrock-observer recordings of every client build by bedrock-data-tests' physics
 - the different step height on blocks that prevent jumping
 - some float32 roundings of older clients: the sneak's edge probe before 1.20.40, the swim's position on 1.20.30
   and 1.21.80, a sprint jump at some yaws on 1.20.80, 1.21.30 and 1.21.132
-- the step of clients before 1.17.0 onto a stair's upper half
 
 A server running authoritative movement corrects the player on these; the engine then continues from the
 correction.

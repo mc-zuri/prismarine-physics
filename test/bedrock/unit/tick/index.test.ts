@@ -1,5 +1,6 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
+import { buildPlayerAuthInput } from '../../../../lib/bedrock/network/input-packet.ts'
 import { simulatePlayer } from '../../../../lib/bedrock/tick/index.ts'
 import type { Player, Simulated } from '../../../../lib/bedrock/types.ts'
 import { ctx, FLAT, player, worldOf } from '../helpers.ts'
@@ -125,6 +126,22 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(!jumped(off))
     })
 
+    it('leaves the ground without rising onto a block a step climbs before 1.17.0, reporting the start from 1.16.210', () => {
+      const rules = { autoJumpAnyStep: true, stepSlides: true }
+      const p = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules }), p)
+      assert.ok(jumped(p))
+      assert.ok(p.bedrock!.input!.jumping)
+      assert.deepStrictEqual([p.vel.y < 0.1, p.onGround], [true, false], 'no rise, off the ground')
+      const first = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules: { ...rules, slideHoldsJump: true } }), first)
+      assert.deepStrictEqual([jumped(first), !!first.bedrock!.input!.jumping], [false, true], '1.16.201 does not report it')
+      const block = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'stone' }), { rules }), block)
+      assert.ok(jumped(block))
+      assert.ok(block.vel.y > 0.3, 'a full block is jumped')
+    })
+
     it('climbs a lower step by stepping, from 1.21.0; before, jumps onto any block above the feet', () => {
       const modern = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' })), modern)
@@ -213,16 +230,19 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.strictEqual(now.bedrock!.reportedY, undefined)
     })
 
-    it('slides up to the step before 1.17.0: the height before it, then 0.4 of what is left a tick', () => {
+    it('slides up to the step before 1.17.0: the height before it, then 0.4 of what is left a tick, without end', () => {
       const p = stepper()
       const c = ctx(worldOf({ '0,0,1': 'bottom_slab', '0,0,2': 'bottom_slab' }), { rules: { stepSlides: true } })
+      const eye = 1.6200100183486938
+      const reported = () => (buildPlayerAuthInput(p, eye).position as { y: number }).y
       simulatePlayer(c, p)
-      assert.strictEqual(p.pos.y, 0.5)
-      assert.strictEqual(p.bedrock!.reportedY, 0)
+      assert.deepStrictEqual([p.pos.y, p.bedrock!.stepSlide, p.bedrock!.reportedY], [0.5, 0.5, undefined])
+      assert.strictEqual(reported(), f(f(f(0.5) + f(eye)) - 0.5), 'the eyes, less the slide')
       simulatePlayer(c, p)
-      assert.strictEqual(p.bedrock!.reportedY, f(0.5 - f(f(0.5) * f(0.4))))
+      assert.strictEqual(p.bedrock!.stepSlide, f(f(0.5) * f(0.4)))
       for (let i = 0; i < 30; i++) simulatePlayer(c, p)
-      assert.strictEqual(p.bedrock!.reportedY, undefined, 'the slide ended')
+      assert.ok(p.bedrock!.stepSlide! > 0 && p.bedrock!.stepSlide! < 1e-12, 'it slides on, too little to show')
+      assert.strictEqual(reported(), f(f(p.pos.y) + f(eye)))
     })
   })
 
