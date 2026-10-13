@@ -115,6 +115,7 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   before; from 1.20.60 to 1.20.80 a sprint started speeds the travel from the next tick, on the ground too;
 - swimming: before 1.20.40 a start or stop only asks the server, whose restated flag starts or stops it;
 - a pose change (sneaking) moves only the top of the box before 1.20.10, from 1.20.10 the box is centred again;
+- the sneak's edge probe is the box's own width before 1.17.30, shrunk by 0.025 a side from 1.17.30;
 - slime and honey slow a player standing on them from 1.19.10;
 - a sweet berry bush that has not grown slows from 1.20.70;
 - auto jump (the client option, `autoJump` on the player): before 1.19.70 a move in water or lava swims up as a held

@@ -1,6 +1,6 @@
 // Sneaking on the ground does not walk off an edge: each horizontal axis of the move (then both together) is backed
-// off in 0.05 steps until a probe box -- the box shrunk by 0.025 on the sides and dropped just over a step height --
-// still finds support.
+// off in 0.05 steps until a probe box -- the box shrunk by 0.025 on the sides (before 1.17.30 not shrunk) and dropped
+// just over a step height -- still finds support.
 import { Box, type BoxLike } from '../math/box.ts'
 import { f, VELOCITY_EPSILON } from '../math/float.ts'
 import type { Vec3Like, World } from '../types.ts'
@@ -26,14 +26,15 @@ function hasSupport (world: World, probe: BoxLike, dx: number, dz: number): bool
 }
 
 // Backs `requested` (in place) off the edges; a component backed off to nothing also stops that axis of `vel`. The
-// probe drops 1.01 times the step height.
-export function clampToEdge (world: World, aabb: BoxLike, requested: Vec3Like, vel: Vec3Like, stepHeight = 0.5625): void {
+// probe drops 1.01 times the step height; `unshrunk`: its sides are the box's (before 1.17.30).
+export function clampToEdge (world: World, aabb: BoxLike, requested: Vec3Like, vel: Vec3Like, stepHeight = 0.5625, unshrunk = false): void {
   const drop = f(f(stepHeight) * PROBE_DROP_PER_STEP)
+  const shrink = unshrunk ? 0 : PROBE_SHRINK
   const probe = {
-    minX: f(aabb.minX + PROBE_SHRINK),
-    maxX: f(aabb.maxX - PROBE_SHRINK),
-    minZ: f(aabb.minZ + PROBE_SHRINK),
-    maxZ: f(aabb.maxZ - PROBE_SHRINK),
+    minX: f(aabb.minX + shrink),
+    maxX: f(aabb.maxX - shrink),
+    minZ: f(aabb.minZ + shrink),
+    maxZ: f(aabb.maxZ - shrink),
     minY: f(aabb.minY + drop),
     maxY: f(aabb.maxY + drop)
   }

@@ -348,5 +348,7 @@ export interface Ctx {
   swimAwaitsServer?: boolean | undefined
   // before 1.20.10: a pose change moves the box's top only (x and z are not derived again)
   poseResizesHeight?: boolean | undefined
+  // before 1.17.30: the sneak's edge probe is the box's own width
+  sneakProbeUnshrunk?: boolean | undefined
   world: World
 }

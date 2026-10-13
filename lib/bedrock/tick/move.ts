@@ -57,7 +57,7 @@ export function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void
   st.lastRequested = { x: capped.x, y: capped.y, z: capped.z }
   const clamped = clampMoveLength(capped)
   tick.requested = new Vec3(clamped.x, clamped.y, clamped.z)
-  if (tick.sneaking && tick.startedOnGround) clampToEdge(ctx.world, st.aabb!, tick.requested, entity.vel, ctx.settings.stepHeight)
+  if (tick.sneaking && tick.startedOnGround) clampToEdge(ctx.world, st.aabb!, tick.requested, entity.vel, ctx.settings.stepHeight, ctx.sneakProbeUnshrunk)
 }
 
 // The depenetration limit of a move: from the state the previous moves left, raised to 0.1 with a solid entity (a

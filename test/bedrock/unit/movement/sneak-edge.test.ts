@@ -57,4 +57,16 @@ describe('bedrock movement/sneak-edge', () => {
     assert.ok(requested.x < 0.3 && requested.z < 0.3, `${requested.x} ${requested.z}`)
     assert.strictEqual(requested.x, requested.z)
   })
+
+  it('probes with the box\'s own width before 1.17.30, overhanging the edge further', () => {
+    // a floor under z < 1; a box overhanging it, 0.015 of it still over the floor, moving 0.01 further out
+    const world = worldOf({ '0,-1,0': 'stone' }, null)
+    const aabb = { minX: 0.2, minY: 0, minZ: 0.985, maxX: 0.8, maxY: 1.8, maxZ: 1.585 }
+    const shrunk = { x: 0, y: 0, z: 0.01 }
+    clampToEdge(world, aabb, shrunk, { x: 0, y: 0, z: 0.01 })
+    assert.strictEqual(shrunk.z, 0)
+    const whole = { x: 0, y: 0, z: 0.01 }
+    clampToEdge(world, aabb, whole, { x: 0, y: 0, z: 0.01 }, 0.5625, true)
+    assert.strictEqual(whole.z, 0.01)
+  })
 })

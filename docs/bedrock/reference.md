@@ -344,10 +344,10 @@ The player's pose: standing, sneaking, crawling, swimming. The pose the player w
 
 ### `movement/sneak-edge.ts`
 
-Sneaking on the ground does not walk off an edge: each horizontal axis of the move (then both together) is backed off in 0.05 steps until a probe box -- the box shrunk by 0.025 on the sides and dropped just over a step height -- still finds support.
+Sneaking on the ground does not walk off an edge: each horizontal axis of the move (then both together) is backed off in 0.05 steps until a probe box -- the box shrunk by 0.025 on the sides (before 1.17.30 not shrunk) and dropped just over a step height -- still finds support.
 
 - `function sneakApproach (value: number): number` -- One float32 step of 0.05 of a move component toward zero, never past it (a NaN becomes 0).
-- `function clampToEdge (world: World, aabb: BoxLike, requested: Vec3Like, vel: Vec3Like, stepHeight = 0.5625): void` -- Backs `requested` (in place) off the edges; a component backed off to nothing also stops that axis of `vel`. The probe drops 1.01 times the step height.
+- `function clampToEdge (world: World, aabb: BoxLike, requested: Vec3Like, vel: Vec3Like, stepHeight = 0.5625, unshrunk = false): void` -- Backs `requested` (in place) off the edges; a component backed off to nothing also stops that axis of `vel`. The probe drops 1.01 times the step height; `unshrunk`: its sides are the box's (before 1.17.30).
 
 ### `movement/spin-attack.ts`
 
