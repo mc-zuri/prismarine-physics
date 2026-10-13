@@ -117,7 +117,8 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
   if (tick.flying) return flyingSpeed(typeof entity.flySpeed === 'number' ? entity.flySpeed : ctx.settings.flySpeed, tick.sprinting)
   const walk = walkSpeed(entity, ctx.settings)
   const parts = walkSpeedParts(entity, ctx.settings)
-  // (1.20.60 to 1.20.80: a sprint started this tick speeds the travel from the next, on the ground too)
+  // (1.20.60 to 1.20.80: a sprint started this tick speeds the ground travel from the next; in the air it accelerates
+  // at once)
   const boostLags = !!ctx.sprintLags && !tick.wasSprinting
   const speed = frictionInfluencedSpeed({
     walkSpeed: parts.walk,
@@ -126,7 +127,7 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
     slownessLevel: entity.slowness,
     // (before 1.20.60 the air acceleration follows the sprint of the tick before: a sprint started in the air speeds
     // it from the next tick)
-    sprinting: ctx.airSprintLags || ctx.sprintLags ? tick.wasSprinting : tick.sprinting,
+    sprinting: ctx.airSprintLags ? tick.wasSprinting : tick.sprinting,
     inWater: entity.isInWater,
     inLava: entity.isInLava,
     onGround: tick.startedOnGround,

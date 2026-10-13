@@ -347,7 +347,7 @@ export interface Ctx {
   // before 1.21.0: auto jump climbs any block above the feet within reach, not only one reaching to the top of the
   // feet's cell
   autoJumpAnyStep?: boolean | undefined
-  // 1.20.60 to 1.20.80: a sprint started speeds the travel from the next tick, on the ground and in the air
+  // 1.20.60 to 1.20.80: a sprint started on the ground speeds the travel from the next tick
   sprintLags?: boolean | undefined
   // before 1.17.0: the input reports a step sliding up, 0.4 of what is left of it a tick
   stepSlides?: boolean | undefined

@@ -249,6 +249,12 @@ describe('bedrock tick/index (the tick sequence)', () => {
       const now = player(undefined, { control: { forward: true, sprint: true } })
       simulatePlayer(ctx(FLAT), now)
       assert.ok(older.vel.z < now.vel.z)
+      const air = (rules = {}) => {
+        const p = player([0.5, 10, 0.5], { onGround: false, control: { forward: true, sprint: true } })
+        simulatePlayer(ctx(FLAT, { rules }), p)
+        return p.vel.z
+      }
+      assert.strictEqual(air({ sprintLags: true }), air(), 'not in the air')
     })
   })
 })

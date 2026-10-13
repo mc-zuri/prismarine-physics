@@ -112,7 +112,7 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   tick, then 0.4 of what is left a tick); from 1.17.0 to 1.20.70 the input of a step's tick reports the height the
   tick started from; from 1.20.70 the height the step reached;
 - the sprint: before 1.20.60 the air acceleration is 0.026 and follows the sprint the client decided the tick
-  before; from 1.20.60 to 1.20.80 a sprint started speeds the travel from the next tick, on the ground too;
+  before; from 1.20.60 to 1.20.80 a sprint started on the ground speeds the travel from the next tick;
 - swimming: before 1.20.40 a start or stop only asks the server, whose restated flag starts or stops it;
 - a pose change (sneaking) moves only the top of the box before 1.20.10, from 1.20.10 the box is centred again;
 - a box height the server restates (the swim pose) rebuilds the box around the position before 1.20.30;
