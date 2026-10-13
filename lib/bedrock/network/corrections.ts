@@ -99,9 +99,9 @@ export interface ActorFlags {
 export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding', 'crawling', 'pushTowardsClosestSpace', 'spinning'] as const
 
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
-// `aroundHalfWidth` (before 1.20.40) the box is also rebuilt around the position: that half width on x and z for a new
-// height; for the height it already has, with its own half extents when `sameKeepsExtents` (1.20.30), else not.
-export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameKeepsExtents = false): void {
+// `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and
+// z (a height the box already has leaves it).
+export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number): void {
   const st = stateOf(entity)
   for (const name of ACTOR_FLAG_NAMES) {
     const value = flags[name]
@@ -114,15 +114,12 @@ export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidt
     if (st.aabb) {
       st.aabb.maxY = f(st.aabb.minY + st.poseHeight)
       st.height = st.poseHeight
-      if (aroundHalfWidth !== undefined && (!same || sameKeepsExtents)) {
-        // (a height the box already has keeps the box's own half extents, unrounded; a new one the half width)
+      if (aroundHalfWidth !== undefined && !same) {
         const half = f(aroundHalfWidth)
-        const hx = same ? (st.aabb.maxX - st.aabb.minX) * 0.5 : half
-        const hz = same ? (st.aabb.maxZ - st.aabb.minZ) * 0.5 : half
-        st.aabb.minX = f(entity.pos.x - hx)
-        st.aabb.maxX = f(entity.pos.x + hx)
-        st.aabb.minZ = f(entity.pos.z - hz)
-        st.aabb.maxZ = f(entity.pos.z + hz)
+        st.aabb.minX = f(entity.pos.x - half)
+        st.aabb.maxX = f(entity.pos.x + half)
+        st.aabb.minZ = f(entity.pos.z - half)
+        st.aabb.maxZ = f(entity.pos.z + half)
       }
     }
   }

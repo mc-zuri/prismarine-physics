@@ -133,7 +133,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const swimSprintStopsOnMove = versionAtLeast(registry, 1, 21, 80) && !versionAtLeast(registry, 1, 21, 90)
   const wallKeepsSprint = versionAtLeast(registry, 1, 21, 60) && !versionAtLeast(registry, 1, 21, 70)
   const swimAwaitsServer = !versionAtLeast(registry, 1, 20, 30)
-  const poseResizesHeight = !versionAtLeast(registry, 1, 20, 30)
+  const poseResizesHeight = !versionAtLeast(registry, 1, 20, 40)
   const poseRecentresLate = versionAtLeast(registry, 1, 20, 10) && poseResizesHeight
   const sneakProbeUnshrunk = !versionAtLeast(registry, 1, 17, 30)
   const bubblesBeforeMove = !versionAtLeast(registry, 1, 19, 10)
@@ -154,8 +154,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   physics.applyCorrection = (entity, correction) => applyCorrection(entity, correction, physics.eyeHeight)
   // (before 1.20.40 a box height the server restates rebuilds the box around the position)
   const heightRebuildsBox = !versionAtLeast(registry, 1, 20, 40)
-  const sameHeightKeepsExtents = versionAtLeast(registry, 1, 20, 30)
-  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined, sameHeightKeepsExtents)
+  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined)
   physics.applyMotion = (entity, motion) => applyMotion(entity, motion)
   // the liquid state of the coming tick, for a caller deciding its inputs on it
   physics.senseLiquids = (entity, w) => senseLiquids(w, sensingBox(entity, physics))

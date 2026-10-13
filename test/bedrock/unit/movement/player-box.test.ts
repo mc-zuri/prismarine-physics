@@ -124,7 +124,7 @@ describe('bedrock movement/player-box', () => {
     })
   })
 
-  it('moves only the top of the box on a pose change before 1.20.30', () => {
+  it('moves only the top of the box on a pose change before 1.20.40', () => {
     const p = player([0.3000001, 0, 0.5])
     const st = ensureBox(p, 1.8, 0.3)
     const before = [st.aabb!.minX, st.aabb!.maxX, st.aabb!.minZ, st.aabb!.maxZ]
@@ -134,7 +134,7 @@ describe('bedrock movement/player-box', () => {
     assert.strictEqual(st.height, 1.5)
   })
 
-  it('rebuilds x and z around the position on the tick after a pose change, from 1.20.10 to 1.20.30', () => {
+  it('rebuilds x and z around the position on the tick after a pose change, from 1.20.10 to 1.20.30 (before 1.20.40)', () => {
     const f = Math.fround
     const p = player([0.3000001, 0, 0.5])
     const st = ensureBox(p, 1.8, 0.3)
