@@ -175,7 +175,7 @@ describe('bedrock movement/pose', () => {
     })
   })
 
-  it('only asks to start or stop swimming before 1.20.40: the server\'s restated flag makes it', () => {
+  it('only asks to start or stop swimming before 1.20.30: the server\'s restated flag makes it', () => {
     const st: BedrockState = { swimming: false }
     applyPoseActions(st, new Set(['startSwimming']), true)
     assert.strictEqual(st.swimming, false)

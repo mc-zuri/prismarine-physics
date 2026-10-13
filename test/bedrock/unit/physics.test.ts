@@ -89,15 +89,15 @@ describe('bedrock physics object', () => {
     assert.strictEqual(first('1.17.10'), first('1.20.0'))
   })
 
-  it('rebuilds the box around the position on a restated height only before 1.20.30', () => {
+  it('rebuilds the box around the position on a restated height only before 1.20.40', () => {
     const resized = (version: string) => {
       const physics = Physics(registry(version), FLAT)
       const p = player([0.49875033, 0, 0.5], { bedrock: { aabb: new Box(0.19875031, 0, 0.2, 0.79875034, 1.8, 0.8) } })
       physics.setActorFlags(p, { height: 0.6 })
       return p.bedrock!.aabb!.minX
     }
-    assert.strictEqual(resized('1.20.15'), f(f(0.49875033) - f(0.3)))
-    assert.strictEqual(resized('1.20.30'), 0.19875031, 'the box kept')
+    assert.strictEqual(resized('1.20.30'), f(f(0.49875033) - f(0.3)))
+    assert.strictEqual(resized('1.20.40'), 0.19875031, 'the box kept')
   })
 
   it('builds the input packet with its eye height', () => {

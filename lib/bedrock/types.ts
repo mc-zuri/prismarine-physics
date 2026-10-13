@@ -351,7 +351,7 @@ export interface Ctx {
   sprintLags?: boolean | undefined
   // before 1.17.0: the input reports a step sliding up, 0.4 of what is left of it a tick
   stepSlides?: boolean | undefined
-  // before 1.20.40: a start or stop of swimming only asks the server, which makes it with its restated flag
+  // before 1.20.30: a start or stop of swimming only asks the server, which makes it with its restated flag
   swimAwaitsServer?: boolean | undefined
   // before 1.20.10: a pose change moves the box's top only (x and z are not derived again)
   poseResizesHeight?: boolean | undefined
