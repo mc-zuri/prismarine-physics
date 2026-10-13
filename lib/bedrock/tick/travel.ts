@@ -157,6 +157,7 @@ export function travel (ctx: Ctx, entity: Simulated, tick: TickState): void {
 // How high above the feet an obstacle may reach for auto jump to climb it.
 const AUTO_JUMP_REACH = 1.25
 const AUTO_JUMP_EPSILON = 0.0001
+const AUTO_JUMP_MIN_SPEED = 0.01
 
 // Auto jump (the client option): standing and not sneaking, a player whose box, carried by the velocity it
 // started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or
@@ -171,8 +172,11 @@ export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: {
   if (requested.x === 0 && requested.z === 0) return false
   const aabb = st.aabb!
   const feet = aabb.minY
-  const reachX = start.x + Math.sign(requested.x) * AUTO_JUMP_EPSILON
-  const reachZ = start.z + Math.sign(requested.z) * AUTO_JUMP_EPSILON
+  // (pressed against a block, touching it counts; else a player slower than 0.01 does not look ahead)
+  const pressed = !!entity.isCollidedHorizontally
+  if (!pressed && Math.hypot(start.x, start.z) < AUTO_JUMP_MIN_SPEED) return false
+  const reachX = pressed ? Math.sign(requested.x) * AUTO_JUMP_EPSILON : start.x
+  const reachZ = pressed ? Math.sign(requested.z) * AUTO_JUMP_EPSILON : start.z
   const moved = new Box(aabb.minX + reachX, feet + AUTO_JUMP_EPSILON, aabb.minZ + reachZ, aabb.maxX + reachX, aabb.maxY, aabb.maxZ + reachZ)
   const cellTop = Math.floor(feet + AUTO_JUMP_EPSILON) + 1
   let top = -Infinity
