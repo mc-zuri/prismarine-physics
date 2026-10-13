@@ -121,7 +121,9 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
-  physics.playerAuthInput = (entity) => buildPlayerAuthInput(entity, physics.eyeHeight)
+  // the input flags only older clients set
+  const inputRules = { northJump: !versionAtLeast(registry, 1, 21, 0) }
+  physics.playerAuthInput = (entity) => buildPlayerAuthInput(entity, physics.eyeHeight, inputRules)
   physics.setMovementAttribute = (entity, attribute) => setMovementAttribute(entity, physics, attribute)
   physics.handleTeleport = (entity, teleport) => handleTeleport(entity, teleport, physics.eyeHeight)
   physics.applyCorrection = (entity, correction) => applyCorrection(entity, correction, physics.eyeHeight)

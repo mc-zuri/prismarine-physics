@@ -29,9 +29,15 @@ export const INPUT_FLAG_NAMES: readonly string[] = INPUT_FLAGS.map(camelCase)
 // The bit number of each camelCase flag name.
 export const INPUT_FLAG_BITS: ReadonlyMap<string, number> = new Map(INPUT_FLAG_NAMES.map((name, bit) => [name, bit]))
 
+// What a version's client sets beyond the flags every version has.
+export interface InputRules {
+  // before 1.21.0: north_jump with the jump key held, out of water and lava
+  northJump?: boolean | undefined
+}
+
 // The input flags of the tick just simulated, as camelCase names: the raw key bits, the input's derived bits, the
 // start / stop actions the tick raised, the move's collision flags, and the constant a keyboard-and-mouse client sets.
-export function inputFlags (entity: Player): Set<string> {
+export function inputFlags (entity: Player, rules: InputRules = {}): Set<string> {
   const st = entity.bedrock || {}
   const keys = st.keys
   const input = st.input
@@ -68,7 +74,8 @@ export function inputFlags (entity: Player): Set<string> {
     wantDown: input?.wantDown,
     horizontalCollision: entity.isCollidedHorizontally,
     verticalCollision: entity.isCollidedVertically,
-    blockBreakingDelayEnabled: true
+    blockBreakingDelayEnabled: true,
+    northJump: rules.northJump && keys?.jumpDown && !entity.isInWater && !entity.isInLava
   }
   const flags = new Set<string>()
   for (const [name, value] of Object.entries(bits)) if (value) flags.add(name)
@@ -81,7 +88,7 @@ const NO_INPUT = { move: { x: 0, z: 0 }, rawMove: { x: 0, z: 0 }, analog: { x: 0
 // The packet, in bedrock-protocol's field names (the caller adds `tick` and, where the version has them, the presence
 // flags). The position is the eye position, `delta` the velocity after friction, the rotation the tick's; the camera
 // orientation is the look direction (the client's camera follows it within 1e-3), the head yaw the yaw.
-export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.6200100183486938): Record<string, unknown> {
+export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.6200100183486938, rules: InputRules = {}): Record<string, unknown> {
   const yaw = yawOf(entity)
   const pitch = pitchOf(entity)
   const input = entity.bedrock?.input || NO_INPUT
@@ -90,7 +97,7 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
   if (vehicle && vehicle.predicted) {
     // in a vehicle it simulates, the client reports the vehicle: its position and velocity, its rotation and its id;
     // the collision flags stay the rider's own, as it last moved itself
-    const packet = buildPlayerAuthInput({ ...entity, vehicle: undefined }, eyeHeight)
+    const packet = buildPlayerAuthInput({ ...entity, vehicle: undefined }, eyeHeight, rules)
     ;(packet.input_data as string[]).push('client_predicted_vehicle')
     // the driver's left and right keys are the paddle buttons (forward paddles nothing)
     const keys = entity.bedrock?.keys
@@ -111,7 +118,7 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
     move_vector: { x: input.move.x, z: input.move.z },
     head_yaw: yaw,
     // (in bit order, as the client lists them from 1.26.40)
-    input_data: [...inputFlags(entity)].map(name => INPUT_FLAG_BITS.get(name)!).sort((a, b) => a - b).map(bit => INPUT_FLAGS[bit]).filter(Boolean),
+    input_data: [...inputFlags(entity, rules)].map(name => INPUT_FLAG_BITS.get(name)!).sort((a, b) => a - b).map(bit => INPUT_FLAGS[bit]).filter(Boolean),
     input_mode: 'mouse',
     play_mode: 'screen',
     interaction_model: 'touch',
