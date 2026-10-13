@@ -110,7 +110,8 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
     position: { x: f(entity.pos.x), y: f(f(entity.pos.y) + f(eyeHeight)), z: f(entity.pos.z) },
     move_vector: { x: input.move.x, z: input.move.z },
     head_yaw: yaw,
-    input_data: [...inputFlags(entity)].map(name => INPUT_FLAGS[INPUT_FLAG_BITS.get(name)!]).filter(Boolean),
+    // (in bit order, as the client lists them from 1.26.40)
+    input_data: [...inputFlags(entity)].map(name => INPUT_FLAG_BITS.get(name)!).sort((a, b) => a - b).map(bit => INPUT_FLAGS[bit]).filter(Boolean),
     input_mode: 'mouse',
     play_mode: 'screen',
     interaction_model: 'touch',
