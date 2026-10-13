@@ -33,6 +33,8 @@ export const INPUT_FLAG_BITS: ReadonlyMap<string, number> = new Map(INPUT_FLAG_N
 export interface InputRules {
   // before 1.21.0: north_jump with the jump key held, out of water and lava
   northJump?: boolean | undefined
+  // the build's sine table (the camera orientation is the look direction from it)
+  table?: Float32Array | undefined
 }
 
 // The input flags of the tick just simulated, as camelCase names: the raw key bits, the input's derived bits, the
@@ -92,7 +94,7 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
   const yaw = yawOf(entity)
   const pitch = pitchOf(entity)
   const input = entity.bedrock?.input || NO_INPUT
-  const view = directionFromRotation(pitch, yaw)
+  const view = directionFromRotation(pitch, yaw, rules.table)
   const vehicle = entity.vehicle
   if (vehicle && vehicle.predicted) {
     // in a vehicle it simulates, the client reports the vehicle: its position and velocity, its rotation and its id;

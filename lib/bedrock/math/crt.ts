@@ -8,8 +8,10 @@
 //   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It
 //            differs from the scalar routines on about four fifths of angles, by one float32 step.
 //
-//   table  - the 65536-entry sine table: the scalar sinf of i / 10430.378 (65536 / 2 pi), every step in float32.
-//            Equal to the game's table on every entry.
+//   table  - the 65536-entry sine table: the sine of i / 10430.378 (65536 / 2 pi), every step in float32, by the
+//            build's routine: the scalar sinf from 1.26.20 (equal to the game's table on every entry), the paired
+//            routine's sine up to 1.26.10 (x_paired_sinf, the routine's kernel on radians; bedrock-observer
+//            recordings, the sprint jumps of 1.16.220 to 1.26.13).
 //
 // Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one
 // float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
@@ -20,11 +22,12 @@ import { f } from './float.ts'
 // A sine and a cosine.
 export interface SinCos { sin: number, cos: number }
 
-// Sine and cosine of an angle in degrees, both from one routine.
+// Sine and cosine of an angle in degrees, both from one routine, and the sine table that routine builds.
 export interface Trig {
   sinDeg (deg: number): number
   cosDeg (deg: number): number
   sinCosDeg (deg: number): SinCos
+  table: Float32Array
 }
 
 // The WebAssembly API, typed here as far as it is used (the compile targets carry no DOM types).
@@ -41,6 +44,7 @@ interface CrtExports {
   x_cosf (deg: number): number
   x_sincosf (deg: number): void
   x_sin_table (): number
+  x_paired_sinf (radians: number): number
 }
 
 const WASM_FILE = path.join(import.meta.dirname, '..', 'data', 'crt-math.wasm')
@@ -63,11 +67,21 @@ const TABLE_STEPS_PER_RADIAN = f(10430.378) // 65536 / (2 pi)
 const approxSin = (deg: number): number => f(Math.sin(f(f(deg) * DEG_TO_RAD)))
 const approxCos = (deg: number): number => f(Math.cos(f(f(deg) * DEG_TO_RAD)))
 
+// The sine table of a loaded module (`paired`: built with the paired routine's sine), or Math.sin of the same angles
+// without one.
+export function makeSineTable (crt: CrtExports | null, routine: 'scalar' | 'paired' = 'scalar'): Float32Array {
+  if (crt && routine === 'paired') return Float32Array.from({ length: 65536 }, (_, i) => crt.x_paired_sinf(f(i / TABLE_STEPS_PER_RADIAN)))
+  if (crt) return new Float32Array(crt.memory.buffer, crt.x_sin_table(), 65536).slice()
+  const table = new Float32Array(65536)
+  for (let i = 0; i < 65536; i++) table[i] = Math.sin(f(i / TABLE_STEPS_PER_RADIAN))
+  return table
+}
+
 // The scalar routines of a loaded module, or the Math.sin / Math.cos stand-ins without one.
 export function makeScalar (crt: CrtExports | null): Trig {
   const sinDeg = crt ? (deg: number) => crt.x_sinf(deg) : approxSin
   const cosDeg = crt ? (deg: number) => crt.x_cosf(deg) : approxCos
-  return { sinDeg, cosDeg, sinCosDeg: (deg) => ({ sin: sinDeg(deg), cos: cosDeg(deg) }) }
+  return { sinDeg, cosDeg, sinCosDeg: (deg) => ({ sin: sinDeg(deg), cos: cosDeg(deg) }), table: makeSineTable(crt) }
 }
 
 // The paired routine of a loaded module, or the Math.sin / Math.cos stand-ins without one.
@@ -75,15 +89,7 @@ export function makePaired (crt: CrtExports | null, out: Float32Array | null): T
   const sinCosDeg = crt && out
     ? (deg: number): SinCos => { crt.x_sincosf(deg); return { sin: out[0]!, cos: out[1]! } }
     : (deg: number): SinCos => ({ sin: approxSin(deg), cos: approxCos(deg) })
-  return { sinCosDeg, sinDeg: (deg) => sinCosDeg(deg).sin, cosDeg: (deg) => sinCosDeg(deg).cos }
-}
-
-// The sine table of a loaded module, or Math.sin of the same angles without one.
-export function makeSineTable (crt: CrtExports | null): Float32Array {
-  if (crt) return new Float32Array(crt.memory.buffer, crt.x_sin_table(), 65536).slice()
-  const table = new Float32Array(65536)
-  for (let i = 0; i < 65536; i++) table[i] = Math.sin(f(i / TABLE_STEPS_PER_RADIAN))
-  return table
+  return { sinCosDeg, sinDeg: (deg) => sinCosDeg(deg).sin, cosDeg: (deg) => sinCosDeg(deg).cos, table: makeSineTable(crt, 'paired') }
 }
 
 // Whether the exact routines loaded.
@@ -92,5 +98,5 @@ export const exact = wasm !== null
 export const scalar = makeScalar(wasm && wasm.exports)
 // The paired sine and cosine (the builds up to 1.26.10).
 export const paired = makePaired(wasm && wasm.exports, wasm && wasm.out)
-// The sine table.
-export const sineTable = makeSineTable(wasm && wasm.exports)
+// The scalar routine's sine table (the builds from 1.26.20).
+export const sineTable = scalar.table

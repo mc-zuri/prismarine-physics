@@ -39,6 +39,16 @@ describe('bedrock math/crt', () => {
     assert.strictEqual(bits(1067), 0x3DD123C7)
   })
 
+  it('builds the table of the builds up to 1.26.10 with the paired routine, a float32 step off the scalar one on some entries', () => {
+    assert.strictEqual(scalar.table, sineTable)
+    assert.strictEqual(paired.table.length, 65536)
+    // (the cosine of a sprint jump at 27.26 degrees: bedrock-observer recordings of 1.19.10 and 1.21.0)
+    assert.strictEqual(paired.table[21347], 0.8889166116714478)
+    assert.strictEqual(sineTable[21347], 0.8889166712760925)
+    assert.deepStrictEqual([paired.table[0], paired.table[16384], sineTable[16384]], [0, f(0.99999994), 1], 'its quarter turn falls short of 1')
+    assert.deepStrictEqual(makeSineTable(null, 'paired'), makeSineTable(null), 'Math.sin stands in for both')
+  })
+
   it('falls back to Math.sin of the table angles without WebAssembly, a float32 step off on a few entries', () => {
     const table = makeSineTable(null)
     assert.strictEqual(table[1067], f(Math.sin(f(1067 / f(10430.378)))))

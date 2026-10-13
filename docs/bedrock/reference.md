@@ -129,7 +129,7 @@ The move: the velocity becomes a requested move (slowed down inside cobweb, powd
 
 The riptide spin of the tick: a requested launch, then the spin's end rules, both before the pose is decided.
 
-- `function spinAttack (entity: Simulated, tick: TickState): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out.
+- `function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out.
 
 ### `tick/state.ts`
 
@@ -150,7 +150,7 @@ The travel of the tick: gliding, or the fly controls, the jump and the input's p
 
 - `function isGliding (entity: Simulated): boolean` -- Gliding this tick: the glide flag, out of water, lava and climbables.
 - `function useFirework (entity: Simulated): void` -- A firework rocket used this tick (consumed) while gliding gives the glide boost its client length.
-- `function glideTick (entity: Simulated): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
+- `function glideTick (entity: Simulated, table?: Float32Array): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
 - `function flightControls (ctx: Ctx, entity: Simulated): void` -- The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is creative's in creative (and in an unknown game mode).
 - `function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): void` -- A jump from the ground, when the cooldown allows: the cooldown restarts, then -- unless the player stands on powder snow -- the impulse (only ever raising the vertical velocity), the start-jumping action, and, while sprinting, the push along the facing.
 - `function jump (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The jump of the tick, in the client's order: a held jump in the swim pose holds still; on a ladder or vine it climbs at 0.2 (in water too: the sink on the sneak key runs first and the climb replaces it), and a fresh press in scaffolding climbs; in a liquid it rises (and the sneak key sinks in water); on the ground it jumps.
@@ -262,7 +262,7 @@ Creative flight and elytra gliding: the double-tap fly toggle, the glide start /
 
 Elytra gliding, operation for operation: lift from the pitch, fall speed traded for forward speed while descending, the nose-down dive, steering a tenth of the way toward the entry speed along the look direction, the firework boost, then the drag.
 
-- `function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean): void` -- One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees.
+- `function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array): void` -- One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the build's sine table.
 
 ### `movement/input.ts`
 
@@ -294,7 +294,7 @@ Jumping, and rising or sinking in a liquid with the jump and sneak keys.
 - `function waterSink (y: number, { down, downSlow, flying }: { down?: boolean | undefined, downSlow?: boolean | undefined, flying?: boolean | undefined }): number` -- Sneaking in water sinks 0.04 per tick (the sneak key or the slow descend), unless flying.
 - `function jumpReduced (feet: Block | null | undefined, below: Block | null | undefined): boolean` -- Whether a jump from these blocks (the one at the feet and the one below) is reduced.
 - `function jumpVelocity (base: number, jumpBoost: number | undefined, reduced: boolean): number` -- The jump impulse: 0.42 plus 0.1 per Jump Boost level, times 0.6 when reduced.
-- `function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number): void` -- A sprint jump also pushes 0.2 along the facing direction.
+- `function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number, table?: Float32Array): void` -- A sprint jump also pushes 0.2 along the facing direction (`table`: the build's sine table).
 - `interface LiquidJumpFacts` -- The facts the jump reads in a liquid.
 - `function swimPoseHold (facts: { swimming?: boolean | undefined, headInWater?: boolean | undefined, poseAmount?: number | undefined }): boolean` -- Whether a held jump holds the vertical motion: swimming with the head out of the water, or the swim pose between states.
 - `function liquidJump (y: number, facts: LiquidJumpFacts): number | null` -- The jump and sneak in a liquid. A held jump while swimming with the head out, or while the swim pose is between states, holds the vertical motion of a player that was in water; in water sneaking sinks and jumping rises 0.04; in lava jumping rises 0.04 (sneaking does not sink). Returns the vertical velocity, or null when not in a liquid case.
@@ -496,20 +496,20 @@ The float sine and cosine the travel rotates the input with, in the two shapes t
 
 scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running            runtime on 500,000 angles.   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It            differs from the scalar routines on about four fifths of angles, by one float32 step.
 
-table  - the 65536-entry sine table: the scalar sinf of i / 10430.378 (65536 / 2 pi), every step in float32.            Equal to the game's table on every entry.
+table  - the 65536-entry sine table: the sine of i / 10430.378 (65536 / 2 pi), every step in float32, by the            build's routine: the scalar sinf from 1.26.20 (equal to the game's table on every entry), the paired            routine's sine up to 1.26.10 (x_paired_sinf, the routine's kernel on radians; bedrock-observer            recordings, the sprint jumps of 1.16.220 to 1.26.13).
 
 Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
 
 - `interface SinCos` -- A sine and a cosine.
-- `interface Trig` -- Sine and cosine of an angle in degrees, both from one routine.
+- `interface Trig` -- Sine and cosine of an angle in degrees, both from one routine, and the sine table that routine builds.
 - `function loadCrt (file = WASM_FILE): { exports: CrtExports, out: Float32Array } | null` -- The compiled routines and their output buffer, or null when they cannot be loaded.
+- `function makeSineTable (crt: CrtExports | null, routine: 'scalar' | 'paired' = 'scalar'): Float32Array` -- The sine table of a loaded module (`paired`: built with the paired routine's sine), or Math.sin of the same angles without one.
 - `function makeScalar (crt: CrtExports | null): Trig` -- The scalar routines of a loaded module, or the Math.sin / Math.cos stand-ins without one.
 - `function makePaired (crt: CrtExports | null, out: Float32Array | null): Trig` -- The paired routine of a loaded module, or the Math.sin / Math.cos stand-ins without one.
-- `function makeSineTable (crt: CrtExports | null): Float32Array` -- The sine table of a loaded module, or Math.sin of the same angles without one.
 - `const exact` -- Whether the exact routines loaded.
 - `const scalar` -- The scalar sine and cosine (the builds from 1.26.20).
 - `const paired` -- The paired sine and cosine (the builds up to 1.26.10).
-- `const sineTable` -- The sine table.
+- `const sineTable` -- The scalar routine's sine table (the builds from 1.26.20).
 
 ### `math/float.ts`
 
@@ -531,25 +531,25 @@ The client's core random: a Mersenne Twister working on its own state block (the
 
 ### `math/rotation.ts`
 
-Angles and directions. The game's 65536-entry sine table drives the view vector and the sprint-jump impulse. Its entries are the runtime sinf of i / 10430.378 (see crt.ts): a sin(2 pi i / 65536) differs in the last bit on thousands of them, and the values multiply straight into velocities that integrate for thousands of ticks.
+Angles and directions. The game's 65536-entry sine table drives the view vector and the sprint-jump impulse. Its entries are the runtime sine of i / 10430.378, by the build's routine (see crt.ts; each lookup takes the build's table, the scalar one by default): a sin(2 pi i / 65536) differs in the last bit on thousands of them, and the values multiply straight into velocities that integrate for thousands of ticks.
 
 - `interface Vec3Like` -- Any object with x, y and z.
 - `const DEG_TO_RAD` -- Degrees to radians, as the float32 constant the game uses.
-- `function tableSin (index: number): number` -- The table entry at `index`, wrapped to the table.
-- `function tableSinDeg (deg: number): number` -- Table sine / cosine of an angle in degrees (the scaled angle truncated to an index first).
-- `function tableCosDeg (deg: number): number` -- Table cosine of an angle in degrees.
-- `function tableSinRad (radians: number): number` -- Table sine / cosine of an angle in radians. The cosine adds the quarter turn to the scaled float before the truncation, which is toward zero, so adding it after would differ for negative angles.
-- `function tableCosRad (radians: number): number` -- Table cosine of an angle in radians.
+- `function tableSin (index: number, table: Float32Array = TABLE): number` -- The table entry at `index`, wrapped to the table.
+- `function tableSinDeg (deg: number, table?: Float32Array): number` -- Table sine / cosine of an angle in degrees (the scaled angle truncated to an index first).
+- `function tableCosDeg (deg: number, table?: Float32Array): number` -- Table cosine of an angle in degrees.
+- `function tableSinRad (radians: number, table?: Float32Array): number` -- Table sine / cosine of an angle in radians. The cosine adds the quarter turn to the scaled float before the truncation, which is toward zero, so adding it after would differ for negative angles.
+- `function tableCosRad (radians: number, table?: Float32Array): number` -- Table cosine of an angle in radians.
 - `function wrapDegrees (value: number): number` -- Into (-180, 180] through a +180 / -180 round trip in float32.
 - `function lerpRotation (a: number, b: number, t: number): number` -- From a to b by t, in degrees, the difference wrapped before it is scaled. t = 1 differs from b in the low bits.
-- `function directionFromRotation (pitchDeg: number, yawDeg: number): Vec3Like` -- The unit look direction of a pitch and yaw in degrees (pitch > 0 looks down, so y = sin(-pitch)).
-- `function viewBetween (fromYaw: number, fromPitch: number, toYaw: number, toPitch: number, alpha = 1): Vec3Like` -- The look direction between two rotations (both lerped by alpha, wrapped).
+- `function directionFromRotation (pitchDeg: number, yawDeg: number, table?: Float32Array): Vec3Like` -- The unit look direction of a pitch and yaw in degrees (pitch > 0 looks down, so y = sin(-pitch)).
+- `function viewBetween (fromYaw: number, fromPitch: number, toYaw: number, toPitch: number, alpha = 1, table?: Float32Array): Vec3Like` -- The look direction between two rotations (both lerped by alpha, wrapped).
 - `function javaYawToBedrockDeg (yaw: number): number` -- mineflayer's yaw (radians, 0 = north (-z), counter-clockwise) and pitch (radians, up positive) in Bedrock degrees (yaw 0 = south (+z), clockwise; pitch down positive).
 - `function javaPitchToBedrockDeg (pitch: number): number` -- mineflayer's pitch in Bedrock degrees.
 - `interface Rotated` -- An entity's rotation: mineflayer radians, or Bedrock degrees overriding them.
 - `function yawOf (entity: Rotated): number` -- The entity's yaw and pitch in Bedrock degrees: `bedrockYaw` / `bedrockPitch` when given, else the radian angles.
 - `function pitchOf (entity: Rotated): number` -- The entity's pitch in Bedrock degrees.
-- `function viewOf (entity: Rotated): Vec3Like` -- The entity's look direction this tick. The rotation of the tick is already the previous rotation too when the look is read, so the lerp between them is the identity and the direction is the rotation's own.
+- `function viewOf (entity: Rotated, table?: Float32Array): Vec3Like` -- The entity's look direction this tick. The rotation of the tick is already the previous rotation too when the look is read, so the lerp between them is the identity and the direction is the rotation's own.
 
 ## network/: The input packet and the server's movement packets
 

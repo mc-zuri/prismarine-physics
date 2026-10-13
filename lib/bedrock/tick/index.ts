@@ -75,7 +75,7 @@ function travelPhase (ctx: Ctx, entity: Simulated, tick: TickState): boolean {
   useFirework(entity)
   tick.gliding = isGliding(entity)
   if (tick.gliding && !tick.teleported) {
-    glideTick(entity)
+    glideTick(entity, ctx.trig.table)
   } else {
     entity.fireworkRocketDuration = 0
     if (tick.flyIntent) flightControls(ctx, entity)
@@ -134,7 +134,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   }
   entity.bedrock.riding = false
   const sprint = decideSprint(ctx, entity, tick)
-  spinAttack(entity, tick)
+  spinAttack(entity, tick, ctx.trig.table)
   decidePose(ctx, entity, tick, sprint)
   dolphinBoost(ctx, entity, tick)
   climbBeforeMove(ctx, entity, tick)

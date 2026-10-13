@@ -9,8 +9,9 @@ const DRAG_Y = f(0.98000002)
 const GRAVITY = f(-0.079999998)
 const SLOW_FALLING_GRAVITY = f(-0.0099999998)
 
-// One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees.
-export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean): void {
+// One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the
+// build's sine table.
+export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array): void {
   let dx = vel.x
   let dy = vel.y
   let dz = vel.z
@@ -19,7 +20,7 @@ export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFall
   const horizontalSquared = f(f(look.x * look.x) + f(look.z * look.z))
   const lenXZ = f(Math.sqrt(horizontalSquared))
   const len = f(Math.sqrt(f(f(f(look.x * look.x) + f(look.y * look.y)) + f(look.z * look.z))))
-  const cosPitch = tableCosRad(radPitch)
+  const cosPitch = tableCosRad(radPitch, table)
   const lift = f(f(Math.min(f(1.0), f(len / f(0.40000001))) * cosPitch) * cosPitch)
   const gravity = slowFalling ? SLOW_FALLING_GRAVITY : GRAVITY
   dy = f(dy - f(f(f(f(0.75) * lift) + f(-1.0)) * gravity))
@@ -32,7 +33,7 @@ export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFall
   }
   // nose-down dive: `dive` is negative for a negative pitch, so the add on y costs height
   if (radPitch < 0) {
-    const dive = f(f(tableSinRad(radPitch) * entrySpeedXZ) * f(-0.039999999))
+    const dive = f(f(tableSinRad(radPitch, table) * entrySpeedXZ) * f(-0.039999999))
     dx = f(dx - f(f(look.x * dive) / lenXZ))
     dz = f(dz - f(f(dive * look.z) / lenXZ))
     dy = f(f(f(3.2) * dive) + dy)

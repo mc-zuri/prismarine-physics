@@ -103,7 +103,9 @@ The registry's version selects the rules that changed between the clients from 1
 bedrock-observer recordings of that client (`Physics` sets them on the tick's context):
 
 - the travel's sine and cosine: the builds up to 1.26.10 compute them as a vectorised pair, those from 1.26.20 with
-  the C runtime's scalar routines; the two differ by one float32 step on most angles;
+  the C runtime's scalar routines; the two differ by one float32 step on most angles. The 65536-entry sine table (the
+  sprint jump's push, the view direction, the glide, the riptide launch) is built with the same routine: the pair's
+  sine up to 1.26.10, the scalar sinf from 1.26.20;
 - the landing bounce: up to 1.26.10, slime under the centre of the feet bounces any landing; from 1.26.20 the block
   is the one the landing stands on among the move's collision boxes (slime bounces fully, a bed three quarters),
   a landing slower than 0.08 does not bounce, and the landing tick's gravity is corrected for the part of the fall

@@ -106,7 +106,7 @@ export function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint
 
   st.poseAmount = st.poseAmount === undefined ? (st.swimming ? 1 : 0) : stepSwimAmount(st.poseAmount, !!(st.swimming || st.crawling))
 
-  const view = viewOf(entity)
+  const view = viewOf(entity, ctx.trig.table)
   const room = poseRoom(ctx, entity)
   const aabb = st.aabb!
   const centreY = f(f(f(aabb.maxY - aabb.minY) * 0.5) + aabb.minY)

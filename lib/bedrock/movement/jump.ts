@@ -36,13 +36,13 @@ export function jumpVelocity (base: number, jumpBoost: number | undefined, reduc
   return f(f(base + boost) * (reduced ? REDUCED_JUMP : 1))
 }
 
-// A sprint jump also pushes 0.2 along the facing direction.
-export function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number): void {
+// A sprint jump also pushes 0.2 along the facing direction (`table`: the build's sine table).
+export function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number, table?: Float32Array): void {
   // (the sine's table index from the degrees, the cosine's from the radians: a yaw just short of a step reads the step
   // before it in the sine, as the client's does -- bedrock-observer recordings, sprint jumps at -0.0165 degrees)
   const b = f(boost)
-  vel.x = f(vel.x - f(tableSinDeg(yawDeg) * b))
-  vel.z = f(f(tableCosRad(f(yawDeg * DEG_TO_RAD)) * b) + vel.z)
+  vel.x = f(vel.x - f(tableSinDeg(yawDeg, table) * b))
+  vel.z = f(f(tableCosRad(f(yawDeg * DEG_TO_RAD), table) * b) + vel.z)
 }
 
 // The facts the jump reads in a liquid.

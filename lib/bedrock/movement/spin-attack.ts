@@ -23,6 +23,8 @@ export interface LaunchFacts {
   level: number
   onGround: boolean
   bodyInWater: boolean
+  // the build's sine table
+  table?: Float32Array | undefined
 }
 
 // The velocity a launch adds: the normalised look direction times (level + 1) * 0.75, its rise adjusted on the
@@ -30,10 +32,10 @@ export interface LaunchFacts {
 export function riptideImpulse (facts: LaunchFacts): Vec3Like {
   const p = f(facts.pitch * DEG_TO_RAD)
   const y = f(facts.yaw * DEG_TO_RAD)
-  const sp = tableSinRad(p)
-  const cp = tableCosRad(p)
-  const sy = tableSinRad(y)
-  const cy = tableCosRad(y)
+  const sp = tableSinRad(p, facts.table)
+  const cp = tableCosRad(p, facts.table)
+  const sy = tableSinRad(y, facts.table)
+  const cy = tableCosRad(y, facts.table)
   const lx = f(-sy * cp)
   const lz = f(cy * cp)
   const length = f(Math.sqrt(f(f(lz * lz) + f(f(sp * sp) + f(lx * lx)))))

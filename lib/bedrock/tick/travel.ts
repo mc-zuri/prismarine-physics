@@ -30,10 +30,10 @@ export function useFirework (entity: Simulated): void {
 
 // One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts
 // down two a tick.
-export function glideTick (entity: Simulated): void {
+export function glideTick (entity: Simulated, table?: Float32Array): void {
   const boost = entity.fireworkRocketDuration! > 0 || entity.fireworkRocketDuration === -1
   if (entity.fireworkRocketDuration! > 0) entity.fireworkRocketDuration = Math.max(entity.fireworkRocketDuration! - GLIDE_BOOST_RATE, 0)
-  glide(entity.vel, pitchOf(entity), viewOf(entity), entity.slowFalling! > 0, boost)
+  glide(entity.vel, pitchOf(entity), viewOf(entity, table), entity.slowFalling! > 0, boost, table)
 }
 
 // The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is
@@ -67,7 +67,7 @@ export function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): v
   const jumpY = jumpVelocity(ctx.settings.jumpVelocity, entity.jumpBoost, jumpReduced(feet, below))
   if (jumpY > vel.y) vel.y = jumpY
   st.actions!.add('startJumping')
-  if (tick.sprinting) sprintJumpBoost(vel, yawOf(entity), ctx.settings.sprintJumpBoost)
+  if (tick.sprinting) sprintJumpBoost(vel, yawOf(entity), ctx.settings.sprintJumpBoost, ctx.trig.table)
 }
 
 // The jump of the tick, in the client's order: a held jump in the swim pose holds still; on a ladder or vine it climbs
