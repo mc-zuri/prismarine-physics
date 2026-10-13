@@ -49,8 +49,8 @@ describe('bedrock math/crt', () => {
     // (its angles step by float32(2 pi / 65536): i x the step, a few float32 steps of sine off i / 10430.378 far out)
     const kernel = loadCrt()!.exports
     const step = f(Math.PI * 2 / 65536)
-    assert.strictEqual(paired.table[40000], kernel.x_paired_sinf(f(40000 * step)))
-    assert.notStrictEqual(paired.table[40000], kernel.x_paired_sinf(f(40000 / f(10430.378))))
+    assert.strictEqual(paired.table[20002], kernel.x_paired_sinf(f(20002 * step)))
+    assert.notStrictEqual(paired.table[20002], kernel.x_paired_sinf(f(20002 / f(10430.378))))
     assert.deepStrictEqual(makeSineTable(null, 'paired'), makeSineTable(null), 'Math.sin stands in for both')
   })
 
