@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { Box } from '../../../../lib/bedrock/math/box.ts'
 import {
   applyLiquidFlow, cellFlow, cellLiquid, containsLiquid, depthAt, isLavaName, isWaterName, liquidDepthOf, liquidInInnerBox, liquidSurfaceHeight,
-  pointInWater, senseLiquids, shrinkAxis, unitOrZero
+  isPlayerWaterName, pointInWater, senseLiquids, shrinkAxis, unitOrZero
 } from '../../../../lib/bedrock/world/liquids.ts'
 import { Vec3 } from 'vec3'
 import type { Block, World } from '../../../../lib/bedrock/types.ts'
@@ -50,6 +50,12 @@ describe('bedrock world/liquids', () => {
     assert.ok(!liquidInInnerBox(underFeet, PLAYER, isWaterName))
     assert.ok(!liquidInInnerBox(shin, PLAYER, isLavaName))
     assert.ok(liquidInInnerBox(worldOf({ '0,1,0': 'lava' }, null), PLAYER, isLavaName, 0.1, 0.4))
+  })
+
+  it('does not take a bubble column for water a player is in: the player travels through it as through air', () => {
+    assert.deepStrictEqual(senseLiquids(worldOf({ '0,0,0': 'bubble_column', '0,1,0': 'bubble_column' }, null), PLAYER), { isInWater: false, isInLava: false })
+    assert.strictEqual(isPlayerWaterName('water'), true)
+    assert.strictEqual(isPlayerWaterName('bubble_column'), false)
   })
 
   it('senses water before lava', () => {

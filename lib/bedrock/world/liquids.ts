@@ -12,6 +12,9 @@ const LAVA_NAMES = new Set(['lava', 'flowing_lava'])
 export function isWaterName (name: string): boolean { return WATER_NAMES.has(name) }
 // Whether a block name is lava.
 export function isLavaName (name: string): boolean { return LAVA_NAMES.has(name) }
+// Whether a block name is water a player is in: a bubble column, water to a boat, is not (the player travels through
+// it as through air, pushed by its bubbles -- bedrock-observer recordings 1.20.40 to 1.26.51).
+export function isPlayerWaterName (name: string): boolean { return name !== 'bubble_column' && WATER_NAMES.has(name) }
 
 // The liquid a cell holds: its block when that is water or lava, else the liquid in its second layer (a waterlogged
 // block's water, such as seagrass'); null when it holds none.
@@ -98,7 +101,7 @@ export interface LiquidSense { isInWater: boolean, isInLava: boolean }
 
 // In water, else in lava, on the box (water wins).
 export function senseLiquids (world: World, aabb: BoxLike): LiquidSense {
-  const isInWater = liquidInInnerBox(world, aabb, isWaterName)
+  const isInWater = liquidInInnerBox(world, aabb, isPlayerWaterName)
   return { isInWater, isInLava: !isInWater && liquidInInnerBox(world, aabb, isLavaName) }
 }
 
