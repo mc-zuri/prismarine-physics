@@ -83,7 +83,7 @@ bedrock-observer recordings of every client build by bedrock-data-tests' physics
 - the different step height on blocks that prevent jumping
 - some float32 roundings of older clients: the ground acceleration on slippery blocks from 1.17.30 to 1.19.80, the
   sneak's edge probe and the swim's position before 1.20.40, a sprint jump at some yaws before 1.26.0
-- the step of clients before 1.17.0 onto a stair's upper half, and bubble columns before 1.20.40
+- the step of clients before 1.17.0 onto a stair's upper half
 
 A server running authoritative movement corrects the player on these; the engine then continues from the
 correction.

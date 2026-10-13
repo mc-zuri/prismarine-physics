@@ -71,7 +71,8 @@ The velocity after the move: gravity, drag and friction for the travel type, lev
 - `function landVelocity (ctx: Ctx, entity: Simulated, tick: TickState): void` -- On land: gravity (none while descending scaffolding, the bounce-corrected gravity on a slime landing, levitation instead when levitating), the vertical decay, then the friction. A climb on push replaces gravity and the decay.
 - `function flightVelocity (entity: Simulated, tick: TickState): void` -- A flyer: the vertical drag (0.6), then the flying friction (the hover's override when it set one).
 - `function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The velocity after the move for the travel type: a glider only levitates, a flyer has its drag, else lava, water or land.
-- `function bubbleColumns (ctx: Ctx, entity: Simulated): void` -- Bubble columns push the moved player, unless it flies (as the client holds it).
+- `function bubbleColumns (ctx: Ctx, entity: Simulated): void` -- Bubble columns push the moved player, unless it flies (as the client holds it); before 1.19.10 they push before the move (legacyBubbleColumns).
+- `function legacyBubbleColumns (ctx: Ctx, entity: Simulated): void` -- Before 1.19.10: the bubble columns the box starts the move in set or push the vertical velocity, unless the player flies.
 - `function honeyBlocks (ctx: Ctx, entity: Simulated): void` -- Honey blocks the moved player is in slow it, unless it was in water; hanging on one's side resets the fall.
 - `function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). From 1.19.10.
 
@@ -425,6 +426,7 @@ Bubble columns: every bubble_column cell the player's box is in pushes the verti
 - `function dragsDown (block: Block | null | undefined): boolean` -- Whether a bubble_column block drags down: its `drag_down` state (false when the world does not carry it).
 - `function bubblePush (vy: number, dragDown: boolean, drag: BubbleDrag): number` -- One column cell's push on the vertical velocity: down by `down` to at least `maxDown`, or up by `up` to at most `maxUp`.
 - `function applyBubbleColumns (world: World, aabb: BoxLike, vel: Vec3Like, inner: BubbleDrag, surface: BubbleDrag): void` -- Every bubble_column cell of the box shrunk by 0.001 (x, then y, then z) pushes the vertical velocity in turn, with `surface` where the cell above is air and `inner` elsewhere.
+- `function applyLegacyBubbleColumns (world: World, aabb: BoxLike, vel: Vec3Like): void` -- Before 1.19.10, before the move: every bubble_column cell of the box shrunk by 0.001 (x, then y, then z) pushes the vertical velocity by 0.3 inside the column (to at most 0.4 up, -0.3 down) and by 0.03 at its surface.
 
 ### `world/climbables.ts`
 

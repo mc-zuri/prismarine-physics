@@ -125,4 +125,3 @@ describe('bedrock movement/player-box', () => {
     assert.strictEqual(st.height, 1.5)
   })
 })
-

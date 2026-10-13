@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import {
-  applyFriction, applyGravity, bounceGravity, gravityOf, lavaDrag, lavaGravity, verticalDecay, waterDrag, waterGravity, bubbleColumns, honeyBlocks, flightVelocity, horizontalFriction, landVelocity, lavaVelocity, levitate,
+  applyFriction, applyGravity, bounceGravity, gravityOf, lavaDrag, lavaGravity, verticalDecay, waterDrag, waterGravity, bubbleColumns, legacyBubbleColumns, honeyBlocks, flightVelocity, horizontalFriction, landVelocity, lavaVelocity, levitate,
   standOnSticky, velocityAfterMove, waterVelocity
 } from '../../../../lib/bedrock/tick/after-move.ts'
 import { beginTick } from '../../../../lib/bedrock/tick/begin.ts'
@@ -203,6 +203,25 @@ describe('bedrock tick/after-move', () => {
     flying.entity.bedrock.flying = true
     bubbleColumns(flying.c, flying.entity)
     assert.strictEqual(flying.entity.vel.y, 0)
+  })
+
+  it('pushes before the move before 1.19.10, and not after it', () => {
+    const column = worldFrom((x, y, z) => x === 0 && z === 0 && y >= 0 && y <= 3 ? 'bubble_column' : (y === -1 ? 'soul_sand' : null))
+    const legacy = start(column, player([0.5, 0, 0.5]))
+    const before = { ...legacy.c, bubblesBeforeMove: true }
+    bubbleColumns(before, legacy.entity)
+    assert.strictEqual(legacy.entity.vel.y, 0, 'not after the move')
+    legacyBubbleColumns(before, legacy.entity)
+    assert.strictEqual(legacy.entity.vel.y, f(0.4))
+    const modern = start(column, player([0.5, 0, 0.5]))
+    legacyBubbleColumns(modern.c, modern.entity)
+    assert.strictEqual(modern.entity.vel.y, 0, 'not from 1.19.10')
+    const flying = start(column, player([0.5, 0, 0.5]))
+    flying.entity.bedrock.flying = true
+    legacyBubbleColumns({ ...flying.c, bubblesBeforeMove: true }, flying.entity)
+    const spectator = start(column, player([0.5, 0, 0.5], { gameMode: 'spectator' }))
+    legacyBubbleColumns({ ...spectator.c, bubblesBeforeMove: true }, spectator.entity)
+    assert.deepStrictEqual([flying.entity.vel.y, spectator.entity.vel.y], [0, 0])
   })
 
   it('slides the moved player down a honey wall, resetting its fall; not out of water', () => {

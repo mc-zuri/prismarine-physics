@@ -46,6 +46,17 @@ describe('bedrock physics object', () => {
     assert.strictEqual(land('1.26.20'), f(f(-f(0.08)) * f(0.98)))
   })
 
+  it('pushes up 0.3 a cell inside a column to at most 0.4, and 0.03 at its surface, from 1.19.10 to 1.19.30', () => {
+    const drags = (version: string) => {
+      const physics = Physics(registry(version), FLAT)
+      return [physics.bubbleColumnDrag.up, physics.bubbleColumnDrag.maxUp, physics.bubbleColumnSurfaceDrag.up]
+    }
+    assert.deepStrictEqual(drags('1.19.10'), [f(0.3), f(0.4), f(0.03)])
+    assert.deepStrictEqual(drags('1.19.30'), [f(0.3), f(0.4), f(0.03)])
+    assert.deepStrictEqual(drags('1.19.40'), [0.06, 0.7, 0.1])
+    assert.deepStrictEqual(drags('1.19.0'), [0.06, 0.7, 0.1])
+  })
+
   it('builds the input packet with its eye height', () => {
     const physics = Physics(registry('1.26.20'), FLAT)
     const p = player([0, 64, 0])

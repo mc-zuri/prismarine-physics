@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import { Box } from '../../../../lib/bedrock/math/box.ts'
-import { applyBubbleColumns, bubblePush, dragsDown } from '../../../../lib/bedrock/world/bubble-columns.ts'
+import { applyBubbleColumns, applyLegacyBubbleColumns, bubblePush, dragsDown } from '../../../../lib/bedrock/world/bubble-columns.ts'
 import type { Block, World } from '../../../../lib/bedrock/types.ts'
 import { block, settings } from '../helpers.ts'
 import { Vec3 } from 'vec3'
@@ -68,5 +68,34 @@ describe('bedrock world/bubble-columns', () => {
     applyBubbleColumns(column(UP), new Box(2.2, 0, 2.2, 2.8, 1.8, 2.8), vel, INNER, SURFACE)
     applyBubbleColumns(column(block('water')), box(1), vel, INNER, SURFACE)
     assert.strictEqual(vel.y, 0.3)
+  })
+
+  describe('before 1.19.10', () => {
+    it('pushes 0.3 a cell inside an upward column, to at most 0.4', () => {
+      const vel = { x: 0, y: 0, z: 0 }
+      applyLegacyBubbleColumns(column(UP), box(0), vel)
+      assert.strictEqual(vel.y, f(0.4), 'cells 0 and 1: 0.3, then 0.6 capped')
+    })
+
+    it('drags 0.3 a cell inside a downward column, to at least -0.3', () => {
+      const vel = { x: 0, y: 0.1, z: 0 }
+      applyLegacyBubbleColumns(column(DOWN), box(0), vel)
+      assert.strictEqual(vel.y, f(-0.3))
+    })
+
+    it('pushes 0.03 at the surface, either way, uncapped', () => {
+      const up = { x: 0, y: 0.5, z: 0 }
+      applyLegacyBubbleColumns(column(UP), box(3), up)
+      assert.strictEqual(up.y, f(0.5 + f(0.029999999)))
+      const down = { x: 0, y: -0.5, z: 0 }
+      applyLegacyBubbleColumns(column(DOWN), box(3), down)
+      assert.strictEqual(down.y, f(-0.5 - f(0.029999999)))
+    })
+
+    it('leaves the velocity alone out of a column', () => {
+      const vel = { x: 0, y: 0.3, z: 0 }
+      applyLegacyBubbleColumns(column(block('water')), box(1), vel)
+      assert.strictEqual(vel.y, 0.3)
+    })
   })
 })

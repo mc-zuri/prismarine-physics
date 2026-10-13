@@ -350,5 +350,7 @@ export interface Ctx {
   poseResizesHeight?: boolean | undefined
   // before 1.17.30: the sneak's edge probe is the box's own width
   sneakProbeUnshrunk?: boolean | undefined
+  // before 1.19.10: bubble columns push the vertical velocity before the move (applyLegacyBubbleColumns)
+  bubblesBeforeMove?: boolean | undefined
   world: World
 }

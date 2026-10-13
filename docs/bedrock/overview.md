@@ -117,6 +117,9 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
 - a pose change (sneaking) moves only the top of the box before 1.20.10, from 1.20.10 the box is centred again;
 - the sneak's edge probe is the box's own width before 1.17.30, shrunk by 0.025 a side from 1.17.30;
 - slime and honey slow a player standing on them from 1.19.10;
+- bubble columns: before 1.19.10 they push before the move, 0.3 a cell inside the column (to at most 0.4 up, -0.3
+  down) and 0.03 at its surface; from 1.19.10 after the move, an upward column 0.3 a cell to at most 0.4 and 0.03 at
+  its surface up to 1.19.30, 0.06 to at most 0.7 and 0.1 at its surface from 1.19.40;
 - a sweet berry bush that has not grown slows from 1.20.70;
 - auto jump (the client option, `autoJump` on the player): before 1.19.70 a move in water or lava swims up as a held
   jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one

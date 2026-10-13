@@ -5,7 +5,7 @@ import { flyingDrag, flyingFrictionScale, frictionAxis } from '../movement/fligh
 import { AIR_FRICTION_XZ, depthStriderLevel, DEPTH_STRIDER_MAX, GROUND_FRICTION } from '../movement/travel.ts'
 import type { Ctx, Simulated, Vec3Like } from '../types.ts'
 import { blockAt, blockName, standingOnCell } from '../world/blocks.ts'
-import { applyBubbleColumns } from '../world/bubble-columns.ts'
+import { applyBubbleColumns, applyLegacyBubbleColumns } from '../world/bubble-columns.ts'
 import { honeyCellsIn, honeySlide } from '../world/honey.ts'
 import type { TickState } from './state.ts'
 
@@ -159,10 +159,18 @@ export function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState)
   }
 }
 
-// Bubble columns push the moved player, unless it flies (as the client holds it).
+// Bubble columns push the moved player, unless it flies (as the client holds it); before 1.19.10 they push before the
+// move (legacyBubbleColumns).
 export function bubbleColumns (ctx: Ctx, entity: Simulated): void {
-  if (entity.bedrock.flying) return
+  if (entity.bedrock.flying || ctx.bubblesBeforeMove) return
   applyBubbleColumns(ctx.world, entity.bedrock.aabb!, entity.vel, ctx.settings.bubbleColumnDrag, ctx.settings.bubbleColumnSurfaceDrag)
+}
+
+// Before 1.19.10: the bubble columns the box starts the move in set or push the vertical velocity, unless the player
+// flies.
+export function legacyBubbleColumns (ctx: Ctx, entity: Simulated): void {
+  if (!ctx.bubblesBeforeMove || entity.bedrock.flying || entity.gameMode === 'spectator') return
+  applyLegacyBubbleColumns(ctx.world, entity.bedrock.aabb!, entity.vel)
 }
 
 // Honey blocks the moved player is in slow it, unless it was in water; hanging on one's side resets the fall.
