@@ -192,6 +192,8 @@ export interface BedrockState {
   pendingSlowdowns?: Set<SlowdownBlock> | undefined
   // before 1.19.10: the slowdown of standing on slime or honey the next tick starts with
   pendingStandOn?: number | undefined
+  // 1.20.10 to 1.20.30: a pose change's rebuild of x and z around the position, on the next tick
+  recentrePending?: boolean | undefined
   // the depenetration state (movement/depenetration.ts), and the server's request to push toward free space
   depenetrationBits?: number | undefined
   pushTowardsClosestSpace?: boolean | undefined
@@ -365,6 +367,8 @@ export interface Ctx {
   swimAwaitsServer?: boolean | undefined
   // before 1.20.30: a pose change moves the box's top only (x and z are not derived again)
   poseResizesHeight?: boolean | undefined
+  // 1.20.10 to 1.20.30: a pose change rebuilds x and z around the position on the next tick
+  poseRecentresLate?: boolean | undefined
   // before 1.17.30: the sneak's edge probe is the box's own width
   sneakProbeUnshrunk?: boolean | undefined
   // before 1.19.10: bubble columns push the vertical velocity before the move (applyLegacyBubbleColumns)

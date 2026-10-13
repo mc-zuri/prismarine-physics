@@ -31,16 +31,26 @@ export function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): bool
 }
 
 // The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32; before
-// 1.20.10 only the top moves, `heightOnly`), or rebuilt around the position when something else moved the player.
-// Returns the player's state.
-export function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false): BedrockState {
+// 1.20.30 only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next
+// tick, `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's
+// state.
+export function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState {
   const st = entity.bedrock
   const pos = entity.pos
   const w = f(halfWidth)
   if (st && boxIsCurrent(st, pos)) {
+    if (st.recentrePending && st.height === height) {
+      st.recentrePending = false
+      const aabb = st.aabb!
+      aabb.minX = f(pos.x - w)
+      aabb.maxX = f(pos.x + w)
+      aabb.minZ = f(pos.z - w)
+      aabb.maxZ = f(pos.z + w)
+    }
     if (st.height !== height && heightOnly) {
       st.aabb!.maxY = f(st.aabb!.minY + f(height))
       st.height = height
+      st.recentrePending = recentreLate
     } else if (st.height !== height) {
       const aabb = st.aabb!
       const cx = f((aabb.minX + aabb.maxX) * 0.5)

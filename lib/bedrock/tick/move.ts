@@ -86,6 +86,7 @@ export function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const aabb = st.aabb!
   const limit = moveDepenetrationLimit(ctx.world, aabb, bits)
   tick.applied = moveWithCollisions(ctx.world, aabb.clone(), tick.requested, !!entity.onGround, ctx.settings.stepHeight, !!st.input!.sneaking, limit, report, { leatherBoots: !!entity.leatherBoots, fallDistance: st.fallDistance || 0 })
+  ;(st as any).dbgApplied = { ...tick.applied }
   // (before 1.17.0 the input reports the height a step slides up to: the step's tick the height before it, each tick
   // after 0.4 of what was left below, without end (the input packet subtracts it); from 1.17.0 to 1.20.70 the input
   // of a tick that stepped reports the height the tick started from)

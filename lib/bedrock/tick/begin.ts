@@ -50,7 +50,7 @@ export function beginTick (ctx: Ctx, entity: Player): { tick: TickState, entity:
   tick.startedOnGround = !!entity.onGround
   stepJumpCooldown(entity, !!(control.jump || control.raw?.jumpDown || entity.jumpQueued))
 
-  const st = ensureBox(entity, startingPoseHeight(entity, ctx.settings.playerHeight), ctx.settings.playerHalfWidth, ctx.poseResizesHeight)
+  const st = ensureBox(entity, startingPoseHeight(entity, ctx.settings.playerHeight), ctx.settings.playerHalfWidth, ctx.poseResizesHeight, ctx.poseRecentresLate)
   const simulated = entity as Simulated
   const aabb = st.aabb!
   tick.groundBlock = blockAt(ctx.world, entity.pos.x, aabb.minY - 0.1, entity.pos.z)

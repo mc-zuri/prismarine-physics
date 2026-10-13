@@ -120,9 +120,11 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
 - swimming: before 1.20.30 a start or stop only asks the server, whose restated flag starts or stops it;
 - on 1.21.80 a swimmer's sprint also stops when the move no longer holds it, not only out of the water;
 - on 1.21.60 running into a wall does not stop the sprint;
-- a pose change (sneaking) moves only the top of the box before 1.20.30, from 1.20.30 the box is centred again;
+- a pose change (sneaking) moves only the top of the box before 1.20.30 (from 1.20.10 x and z are rebuilt around the
+  position on the next tick), from 1.20.30 the box is centred again;
 - a box height the server restates rebuilds the box around the position before 1.20.40: with the player's half width
-  for a new height (the swim pose), with the box's own half extents (unrounded) for the height it already has;
+  for a new height (the swim pose); for the height the box already has, on 1.20.30 with the box's own half extents
+  (unrounded), before it not at all;
 - the sneak's edge probe is the box's own width before 1.17.30, shrunk by 0.025 a side from 1.17.30;
 - slime and honey slow a player standing on them from 1.17.30, except from 1.18.10 to 1.18.30; before 1.19.10 the
   slowdown acts at the start of the next tick, after the input reported the velocity;

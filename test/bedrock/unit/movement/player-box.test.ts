@@ -133,4 +133,18 @@ describe('bedrock movement/player-box', () => {
     assert.strictEqual(st.aabb!.maxY, Math.fround(1.5))
     assert.strictEqual(st.height, 1.5)
   })
+
+  it('rebuilds x and z around the position on the tick after a pose change, from 1.20.10 to 1.20.30', () => {
+    const f = Math.fround
+    const p = player([0.3000001, 0, 0.5])
+    const st = ensureBox(p, 1.8, 0.3)
+    st.aabb!.minX = f(st.aabb!.minX - 1e-7)
+    const drifted = st.aabb!.minX
+    ensureBox(p, 1.5, 0.3, true, true)
+    assert.deepStrictEqual([st.aabb!.minX, st.recentrePending], [drifted, true], 'not on the pose change itself')
+    ensureBox(p, 1.5, 0.3, true, true)
+    assert.deepStrictEqual([st.aabb!.minX, st.aabb!.maxX, st.recentrePending], [f(p.pos.x - f(0.3)), f(p.pos.x + f(0.3)), false])
+    ensureBox(p, 1.8, 0.3, true, false)
+    assert.strictEqual(st.recentrePending, false, 'before 1.20.10 there is none')
+  })
 })

@@ -15,7 +15,7 @@ export function takePose (ctx: Ctx, entity: Simulated, tick: TickState): void {
   if (poseChanged(st.actions!) || typeof st.poseHeight !== 'number') {
     st.poseHeight = poseHeightOf(tick.sneaking, !!st.swimming || !!st.crawling || entity.elytraFlying || !!st.spinning, ctx.settings.playerHeight)
   }
-  ensureBox(entity, st.poseHeight, ctx.settings.playerHalfWidth, ctx.poseResizesHeight)
+  ensureBox(entity, st.poseHeight, ctx.settings.playerHalfWidth, ctx.poseResizesHeight, ctx.poseRecentresLate)
   st.wasInWater = entity.isInWater
   st.wasInLava = entity.isInLava
   entity.isInLava = !entity.isInWater && liquidInInnerBox(ctx.world, st.aabb!, isLavaName, 0.1, 0.4)

@@ -134,6 +134,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const wallKeepsSprint = versionAtLeast(registry, 1, 21, 60) && !versionAtLeast(registry, 1, 21, 70)
   const swimAwaitsServer = !versionAtLeast(registry, 1, 20, 30)
   const poseResizesHeight = !versionAtLeast(registry, 1, 20, 30)
+  const poseRecentresLate = versionAtLeast(registry, 1, 20, 10) && poseResizesHeight
   const sneakProbeUnshrunk = !versionAtLeast(registry, 1, 17, 30)
   const bubblesBeforeMove = !versionAtLeast(registry, 1, 19, 10)
   // (1.19.10 to 1.19.30: an upward column pushes 0.3 a cell inside it to at most 0.4, and 0.03 at its surface)
@@ -141,7 +142,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
@@ -153,7 +154,8 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   physics.applyCorrection = (entity, correction) => applyCorrection(entity, correction, physics.eyeHeight)
   // (before 1.20.40 a box height the server restates rebuilds the box around the position)
   const heightRebuildsBox = !versionAtLeast(registry, 1, 20, 40)
-  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined)
+  const sameHeightKeepsExtents = versionAtLeast(registry, 1, 20, 30)
+  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined, sameHeightKeepsExtents)
   physics.applyMotion = (entity, motion) => applyMotion(entity, motion)
   // the liquid state of the coming tick, for a caller deciding its inputs on it
   physics.senseLiquids = (entity, w) => senseLiquids(w, sensingBox(entity, physics))
