@@ -59,6 +59,12 @@ or the shared rewind cases (`test/bedrock/rewind-parity.test.js`); see [Testing]
 - the dismount (`physics.dismount`): the rider stands at the first free spot beside its vehicle, the sides of the
   way it moved first, on the floor there, at rest
 
+**Auto jump** (the client option): onto a block in the way that the jump clears, from the velocity alone; before
+1.19.70 swimming up a moving player in water and lava
+
+**Older clients**: the rules that changed from 1.16.201 to 1.26.51 (see [Overview](overview.md#versions)), held to the
+bedrock-observer recordings of every client build by bedrock-data-tests' physics replays
+
 **Server packets**
 
 - movement corrections and teleports, installed in the tick history and simulated forward
@@ -75,6 +81,9 @@ or the shared rewind cases (`test/bedrock/rewind-parity.test.js`); see [Testing]
 - a boat's wave phase: its timer runs from the boat's spawn and a random draw makes the big waves, so the bobbing
   height drifts from the server's within a few hundredths, and the server corrects it
 - the different step height on blocks that prevent jumping
+- some float32 roundings of older clients: the ground acceleration on slippery blocks from 1.17.30 to 1.19.80, the
+  sneak's edge probe and the swim's position before 1.20.40, a sprint jump at some yaws before 1.26.0
+- the step of clients before 1.17.0 onto a stair's upper half, and bubble columns before 1.20.40
 
 A server running authoritative movement corrects the player on these; the engine then continues from the
 correction.

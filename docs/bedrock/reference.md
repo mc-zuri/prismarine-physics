@@ -73,7 +73,7 @@ The velocity after the move: gravity, drag and friction for the travel type, lev
 - `function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The velocity after the move for the travel type: a glider only levitates, a flyer has its drag, else lava, water or land.
 - `function bubbleColumns (ctx: Ctx, entity: Simulated): void` -- Bubble columns push the moved player, unless it flies (as the client holds it).
 - `function honeyBlocks (ctx: Ctx, entity: Simulated): void` -- Honey blocks the moved player is in slow it, unless it was in water; hanging on one's side resets the fall.
-- `function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too).
+- `function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). From 1.19.10.
 
 ### `tick/begin.ts`
 
@@ -155,6 +155,7 @@ The travel of the tick: gliding, or the fly controls, the jump and the input's p
 - `function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): number` -- The travel speed for the travel type: flying, or on foot (the ground's friction -- soul sand's only without Soul Speed --, the air, a liquid), with Depth Strider in water, or a dolphin's boost swimming.
 - `function swimSteering (entity: Simulated): void` -- A swimmer's vertical velocity follows the look (faster when looking steeply down), unless jump is held; with the head out of the water and looking up it stops.
 - `function travel (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The input pushed along the yaw at the travel speed, then the swim steering.
+- `function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: { x: number, z: number }): boolean` -- Auto jump (the client option): standing and not sneaking, a player whose box, carried by the velocity it started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the rising box onto the stair). `start` is the velocity the tick started with. Returns whether it jumped.
 
 ### `tick/vehicle.ts`
 
@@ -194,7 +195,7 @@ The push toward free space: a player the server asks to push out of blocks, whos
 The collision sweep: the box moves one axis at a time (Y, then X, then Z), each shape clipping the axis motion in turn. A shape clips only when it overlaps the box on the two other axes and is separated on the moving one by less than the motion; a shape the box already overlaps on all three axes pushes it out along the shallowest axis when that penetration is within the depenetration limit of that axis (movement/depenetration.ts), and is moved through otherwise. Gaps within 1e-6 of zero count as touching: a box a float32 step inside a block top rests there, unpushed.
 
 - `const FULL_DEPENETRATION` -- A whole block on each axis: the limit while nothing holds the player.
-- `interface SweepReport` -- What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes it was made against.
+- `interface SweepReport` -- What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes it was made against. What a move reports: the clip depths summed, the collision boxes it met, and how far a step raised it.
 - `interface Clip` -- The result of clipping one axis of a motion against one shape.
 - `function clipAxis (shape: BoxLike, box: BoxLike, motion: Axis3): Clip` -- Clips the motion `motion` (one non-zero component) of `box` against `shape`.
 - `function sweep (box: BoxLike, mx: number, my: number, mz: number, shapes: readonly BoxLike[], limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3` -- Sweeps `box` (moved in place) by the requested movement through `shapes`, walked backwards once per axis; returns the movement applied. `limit` is the depenetration limit per axis; `report` receives the summed clip depths.
@@ -338,7 +339,7 @@ The player's pose: standing, sneaking, crawling, swimming. The pose the player w
 - `interface PoseChanges` -- The pose changes wanted this tick ({ sneak, crawl, swim }: true / false, or absent for no change).
 - `function poseIntent (st: BedrockState, facts: PoseFacts): PoseChanges` -- The sneak / crawl / swim pose the player wants. With room to stand (or when it must stand: a spectator), a crawl ends and a released sneak ends; with room only to sneak, a crawl becomes a sneak and a swimmer barely moving sneaks; with room only to crawl, a player crawls on land and swims in water; otherwise the sneak key sneaks.
 - `function raisePoseActions (st: BedrockState, changes: PoseChanges, actions: Set<string>): void` -- One start / stop action per pose whose wanted value differs from its flag.
-- `function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>): void` -- The actions applied to the flags, each start before its stop (both on one tick leave the flag off).
+- `function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>, swimAwaitsServer = false): void` -- The actions applied to the flags, each start before its stop (both on one tick leave the flag off). `swimAwaitsServer`: a start or stop of swimming only asks for it; the server's restated flag makes it (before 1.20.40).
 - `function poseChanged (actions: ReadonlySet<string>): boolean` -- Whether any pose action fired this tick (the box then takes the new pose's height).
 
 ### `movement/sneak-edge.ts`
@@ -448,6 +449,7 @@ Water and lava: which cells hold them, whether a box or a point is in them, and 
 
 - `function isWaterName (name: string): boolean` -- Whether a block name is water.
 - `function isLavaName (name: string): boolean` -- Whether a block name is lava.
+- `function isPlayerWaterName (name: string): boolean` -- Whether a block name is water a player is in: a bubble column, water to a boat, is not (the player travels through it as through air, pushed by its bubbles -- bedrock-observer recordings 1.20.40 to 1.26.51).
 - `function cellLiquid (block: Block | null | undefined): Block | null` -- The liquid a cell holds: its block when that is water or lava, else the liquid in its second layer (a waterlogged block's water, such as seagrass'); null when it holds none.
 - `function shrinkAxis (min: number, max: number, by: number): [number, number]` -- One axis of a box shrunk by `by` on both faces; an axis too short to shrink collapses to its midpoint (so the 0.6-high swim pose samples the plane through its centre).
 - `function liquidInInnerBox (world: World, aabb: BoxLike, test: (name: string) => boolean, horizontalShrink = 0.001, verticalShrink = 0.401): boolean` -- Whether any cell of the box, shrunk by (horizontal, vertical, horizontal), holds a block whose name passes `test`. The default shrink is the one the in-water test uses.
@@ -469,7 +471,7 @@ Blocks that slow a move down while the player is inside them: the requested move
 
 - `const SLOWDOWN_MULTIPLIERS` -- The move multiplier of each slowdown block, per axis.
 - `const SLOWDOWN_ORDER` -- The order overlapping blocks are folded in.
-- `function slowdownBlocksIn (world: World, aabb: BoxLike): Set<SlowdownBlock>` -- The slowdown blocks the box, shrunk by 0.001, overlaps.
+- `function slowdownBlocksIn (world: World, aabb: BoxLike, youngBushesIdle = false): Set<SlowdownBlock>` -- The slowdown blocks the box, shrunk by 0.001, overlaps. `youngBushesIdle`: a sweet berry bush that has not grown (growth 0) does not slow (before 1.20.70).
 - `function slowdownIsZero (value: Vec3Like): boolean` -- A multiplier still at zero on every lane (within 2^-23).
 - `function foldSlowdown (value: Vec3Like, modifier: Vec3Like): Vec3Like` -- Folds one block's multiplier into the running one: it replaces a multiplier still at zero, and otherwise each lane keeps the smaller (the held lane when the comparison is unordered) -- overlapping blocks take the per-lane minimum, not the product.
 - `const WEAVING_WEB_MULTIPLIER` -- A player with the Weaving effect, inside cobweb and nothing else that slows, is slowed this much instead.
@@ -606,8 +608,9 @@ The player_auth_input packet the client sends after each tick, built from the si
 - `function camelCase (name: string): string` -- A snake_case flag name in camelCase.
 - `const INPUT_FLAG_NAMES` -- The same flags in camelCase, by bit number, and the bit of each.
 - `const INPUT_FLAG_BITS` -- The bit number of each camelCase flag name.
-- `function inputFlags (entity: Player): Set<string>` -- The input flags of the tick just simulated, as camelCase names: the raw key bits, the input's derived bits, the start / stop actions the tick raised, the move's collision flags, and the constant a keyboard-and-mouse client sets.
-- `function buildPlayerAuthInput (entity: Player, eyeHeight = 1.6200100183486938): Record<string, unknown>` -- The packet, in bedrock-protocol's field names (the caller adds `tick` and, where the version has them, the presence flags). The position is the eye position, `delta` the velocity after friction, the rotation the tick's; the camera orientation is the look direction (the client's camera follows it within 1e-3), the head yaw the yaw.
+- `interface InputRules` -- What a version's client sets beyond the flags every version has.
+- `function inputFlags (entity: Player, rules: InputRules = {}): Set<string>` -- The input flags of the tick just simulated, as camelCase names: the raw key bits, the input's derived bits, the start / stop actions the tick raised, the move's collision flags, and the constant a keyboard-and-mouse client sets.
+- `function buildPlayerAuthInput (entity: Player, eyeHeight = 1.6200100183486938, rules: InputRules = {}): Record<string, unknown>` -- The packet, in bedrock-protocol's field names (the caller adds `tick` and, where the version has them, the presence flags). The position is the eye position, `delta` the velocity after friction, the rotation the tick's; the camera orientation is the look direction (the client's camera follows it within 1e-3), the head yaw the yaw.
 
 ### `network/rewind.ts`
 

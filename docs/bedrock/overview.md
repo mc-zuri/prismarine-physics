@@ -99,14 +99,26 @@ The server corrects the client with tick-stamped packets that arrive a few ticks
 
 ## Versions
 
-The registry's version selects two rules:
+The registry's version selects the rules that changed between the clients from 1.16.201 to 1.26.51, each found in
+bedrock-observer recordings of that client (`Physics` sets them on the tick's context):
 
 - the travel's sine and cosine: the builds up to 1.26.10 compute them as a vectorised pair, those from 1.26.20 with
   the C runtime's scalar routines; the two differ by one float32 step on most angles;
 - the landing bounce: up to 1.26.10, slime under the centre of the feet bounces any landing; from 1.26.20 the block
   is the one the landing stands on among the move's collision boxes (slime bounces fully, a bed three quarters),
   a landing slower than 0.08 does not bounce, and the landing tick's gravity is corrected for the part of the fall
-  spent reaching the block.
+  spent reaching the block;
+- a step's reported height: before 1.17.0 the input reports the step sliding up (the height before it on the step's
+  tick, then 0.4 of what is left a tick); from 1.17.0 to 1.20.70 the input of a step's tick reports the height the
+  tick started from; from 1.20.70 the height the step reached;
+- the sprint: before 1.20.60 the air acceleration is 0.026 and follows the sprint the client decided the tick
+  before; from 1.20.60 to 1.20.80 a sprint started speeds the travel from the next tick, on the ground too;
+- swimming: before 1.20.40 a start or stop only asks the server, whose restated flag starts or stops it;
+- slime and honey slow a player standing on them from 1.19.10;
+- a sweet berry bush that has not grown slows from 1.20.70;
+- auto jump (the client option, `autoJump` on the player): before 1.19.70 a move in water or lava swims up as a held
+  jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one
+  reaching to the top of the feet's cell;
+- north_jump is set with the jump key held out of liquids before 1.21.0.
 
-Everything else is the same from 1.26.10 to 1.26.51. What the engine does not model yet is listed in
-[Coverage](coverage.md).
+What the engine does not model yet is listed in [Coverage](coverage.md).
