@@ -125,7 +125,8 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const youngBushesIdle = !versionAtLeast(registry, 1, 20, 70)
   const autoJumpAnyStep = !versionAtLeast(registry, 1, 21, 0)
   const sprintLags = versionAtLeast(registry, 1, 20, 60) && !versionAtLeast(registry, 1, 21, 0)
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, world: w })
+  const stepSlides = !versionAtLeast(registry, 1, 17, 0)
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)

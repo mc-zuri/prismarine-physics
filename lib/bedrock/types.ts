@@ -112,6 +112,8 @@ export interface BedrockState {
   aabb?: Box | undefined
   // the feet height the tick's input reports, where it is not the position's (a step before 1.20.70)
   reportedY?: number | undefined
+  // before 1.17.0: how far below the position the reported height still is, sliding up after a step
+  stepSlide?: number | undefined
   // the sprint the client's own decision left last tick
   decidedSprinting?: boolean | undefined
   // the box's height, and the position it was last built or moved to (a position that differs means something
@@ -340,5 +342,7 @@ export interface Ctx {
   autoJumpAnyStep?: boolean | undefined
   // 1.20.60 to 1.20.80: a sprint started speeds the travel from the next tick, on the ground and in the air
   sprintLags?: boolean | undefined
+  // before 1.17.0: the input reports a step sliding up, 0.4 of what is left of it a tick
+  stepSlides?: boolean | undefined
   world: World
 }
