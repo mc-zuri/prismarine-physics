@@ -35,8 +35,9 @@ export function readInput (entity: Simulated, tick: TickState): void {
 // decision reads. Starts the tick's action set.
 export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): SprintRequest {
   const st = entity.bedrock
-  // (the sprint as the last tick left it: the air acceleration of older versions reads it)
-  tick.wasSprinting = !!st.sprinting
+  // (the sprint the client's own decision left last tick, whatever the server restated since: the air acceleration of
+  // older versions reads it)
+  tick.wasSprinting = !!st.decidedSprinting
   st.actions = new Set()
   if (entity.itemUseStarted) st.actions.add('startUsingItem')
   entity.itemUseStarted = false
@@ -58,6 +59,7 @@ export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): Spr
   if (request.start) setSprintBoost(entity, ctx.settings, true)
   if (request.stop) setSprintBoost(entity, ctx.settings, false)
   tick.sprinting = !!st.sprinting
+  st.decidedSprinting = tick.sprinting
   st.jumpingFlag = (st.input!.jumping || st.keys!.ascendBlock) && !tick.flying
   return request
 }

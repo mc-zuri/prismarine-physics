@@ -112,6 +112,8 @@ export interface BedrockState {
   aabb?: Box | undefined
   // the feet height the tick's input reports, where it is not the position's (a step before 1.20.70)
   reportedY?: number | undefined
+  // the sprint the client's own decision left last tick
+  decidedSprinting?: boolean | undefined
   // the box's height, and the position it was last built or moved to (a position that differs means something
   // else moved the player and the box is rebuilt)
   height?: number | undefined
