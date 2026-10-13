@@ -227,6 +227,12 @@ describe('bedrock tick/after-move', () => {
       assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [f(1 * k), f(1 * k)])
     })
 
+    it('does not slow before 1.19.10', () => {
+      const s = start(worldOf({}, 0, 'slime'), player(undefined, { vel: vel(1, 0.05, 1) }))
+      standOnSticky({ ...s.c, noStandOnSlowdown: true }, s.entity, s.tick)
+      assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [1, 1])
+    })
+
     it('slows a fast fall onto the block too, and takes the block at the edge over the one under the centre', () => {
       const fall = start(worldOf({}, 0, 'honey_block'), player([0.5, f(-0.0625), 0.5], { vel: vel(1, -0.5, 1) }))
       standOnSticky(fall.c, fall.entity, fall.tick)

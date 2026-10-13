@@ -62,4 +62,11 @@ describe('bedrock movement/auto-step', () => {
     const plain = new Vec3(f(1 - f(0.8)), 0, 0)
     assert.strictEqual(tryStep(world, box, { x: f(0.3), y: 0, z: 0 }, plain, STEP, { aabb: box.clone(), descend: false }), plain)
   })
+
+  it('reports how far a step raised the move', () => {
+    const report = { totalClip: 0 } as { totalClip: number, stepUp?: number }
+    const applied = moveWithCollisions(worldOf({ '0,0,1': 'bottom_slab' }), new Box(0.2, 0, 0.35, 0.8, 1.8, 0.95), new Vec3(0, -0.08, 0.2), true, 0.5625, false, undefined, report)
+    assert.strictEqual(applied.y, 0.5)
+    assert.strictEqual(report.stepUp, 0.5 - 0)
+  })
 })

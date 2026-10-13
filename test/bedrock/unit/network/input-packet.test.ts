@@ -48,4 +48,19 @@ describe('bedrock network/input-packet', () => {
     const packet = buildPlayerAuthInput(player()) as Record<string, any>
     assert.deepStrictEqual([packet.move_vector, packet.raw_move_vector, packet.analogue_move_vector], [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }])
   })
+
+  it('sets north_jump with the jump key held out of water and lava, as clients before 1.21.0 do', () => {
+    const held = player(undefined, { bedrock: { keys: { jumpDown: true } } as never })
+    assert.ok(inputFlags(held, { northJump: true }).has('northJump'))
+    assert.ok(!inputFlags(held).has('northJump'))
+    assert.ok(!inputFlags(player(undefined, { isInWater: true, bedrock: { keys: { jumpDown: true } } as never }), { northJump: true }).has('northJump'))
+    assert.ok(!inputFlags(player(undefined, { isInLava: true, bedrock: { keys: { jumpDown: true } } as never }), { northJump: true }).has('northJump'))
+    assert.ok((buildPlayerAuthInput(held, undefined, { northJump: true }).input_data as string[]).includes('north_jump'))
+  })
+
+  it('lists the flags in bit order', () => {
+    const p = player(undefined, { isCollidedHorizontally: true, isCollidedVertically: true, bedrock: { keys: { up: true, jumpDown: true } } as never })
+    const bits = (buildPlayerAuthInput(p).input_data as string[]).map(name => INPUT_FLAGS.indexOf(name as never))
+    assert.deepStrictEqual(bits, [...bits].sort((a, b) => a - b))
+  })
 })

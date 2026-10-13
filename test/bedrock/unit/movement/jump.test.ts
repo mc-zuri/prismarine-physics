@@ -2,6 +2,7 @@ import assert from 'node:assert'
 import {
   climbSpeed, jumpReduced, jumpVelocity, LADDER_CLIMB_SPEED, liquidJump, SCAFFOLDING_CLIMB_SPEED, sprintJumpBoost, swimPoseHold, waterSink
 } from '../../../../lib/bedrock/movement/jump.ts'
+import { DEG_TO_RAD, tableSinDeg, tableSinRad } from '../../../../lib/bedrock/math/rotation.ts'
 import { block } from '../helpers.ts'
 
 const f = Math.fround
@@ -73,5 +74,12 @@ describe('bedrock movement/jump', () => {
     it('is not a liquid jump out of liquids', () => {
       assert.strictEqual(liquidJump(0, { jump: true }), null)
     })
+  })
+
+  it('indexes the sprint jump\'s sine by degrees: a yaw just short of a step reads the step before it', () => {
+    const vel = { x: 0, y: 0, z: 0 }
+    sprintJumpBoost(vel, -0.0164794921875, 0.2)
+    assert.strictEqual(vel.x, Math.fround(-Math.fround(tableSinDeg(-0.0164794921875) * Math.fround(0.2))))
+    assert.notStrictEqual(tableSinDeg(-0.0164794921875), tableSinRad(Math.fround(-0.0164794921875 * DEG_TO_RAD)))
   })
 })

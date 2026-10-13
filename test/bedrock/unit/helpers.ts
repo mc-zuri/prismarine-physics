@@ -20,6 +20,7 @@ export const BLOCKS: Record<string, Block> = {
   soul_sand: { name: 'soul_sand', boundingBox: 'block', shapes: [[0, 0, 0, 1, 0.875, 1]] },
   magma: { name: 'magma', boundingBox: 'block', shapes: FULL },
   bottom_slab: { name: 'stone_slab', boundingBox: 'block', shapes: [[0, 0, 0, 1, 0.5, 1]] },
+  top_slab: { name: 'stone_slab', boundingBox: 'block', shapes: [[0, 0.5, 0, 1, 1, 1]] },
   snow_layer: { name: 'snow_layer', boundingBox: 'block', shapes: [[0, 0, 0, 1, 0.25, 1]] },
   // a block whose collision starts 0.2 above its cell
   hanging: { name: 'hanging', boundingBox: 'block', shapes: [[0, 0.2, 0, 1, 1, 1]] },
@@ -34,7 +35,8 @@ export const BLOCKS: Record<string, Block> = {
   cobweb: { name: 'cobweb', boundingBox: 'empty' },
   web: { name: 'web', boundingBox: 'empty' },
   powder_snow: { name: 'powder_snow', boundingBox: 'empty' },
-  sweet_berry_bush: { name: 'sweet_berry_bush', boundingBox: 'empty' }
+  sweet_berry_bush: { name: 'sweet_berry_bush', boundingBox: 'empty' },
+  grown_berry_bush: { name: 'sweet_berry_bush', boundingBox: 'empty', _properties: { growth: 2 } }
 }
 
 export function block (name: string): Block {
@@ -68,9 +70,10 @@ export function settings (overrides: Partial<Settings> = {}): Settings {
   return { ...defaultSettings(), ...overrides }
 }
 
-export function ctx (world: World = FLAT, options: { modern?: boolean, settings?: Partial<Settings> } = {}): Ctx {
+// `rules`: the version rules of an older client (the Ctx flags Physics sets from the registry's version).
+export function ctx (world: World = FLAT, options: { modern?: boolean, settings?: Partial<Settings>, rules?: Partial<Ctx> } = {}): Ctx {
   const modern = options.modern !== false
-  return { settings: settings(options.settings), trig: modern ? scalar : paired, bounceCorrection: modern, world }
+  return { settings: settings(options.settings), trig: modern ? scalar : paired, bounceCorrection: modern, world, ...options.rules }
 }
 
 // A player standing at `pos` (feet) with the given fields.

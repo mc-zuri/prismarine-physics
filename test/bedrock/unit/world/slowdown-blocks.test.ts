@@ -45,4 +45,14 @@ describe('bedrock world/slowdown-blocks', () => {
     assert.deepStrictEqual(applySlowdown({ x: 1, y: -1, z: 2 }, SLOWDOWN_MULTIPLIERS.web), { x: 0.25, y: f(-0.05), z: 0.5 })
     assert.strictEqual(applySlowdown({ x: 1, y: 1, z: 1 }, { x: 0, y: -0, z: 0 }), null)
   })
+
+  it('leaves out a sweet berry bush that has not grown before 1.20.70, and slows in a grown one', () => {
+    const box = new Box(0.2, 0, 0.2, 0.8, 1.8, 0.8)
+    assert.deepStrictEqual([...slowdownBlocksIn(worldOf({ '0,0,0': 'sweet_berry_bush' }), box, true)], [])
+    assert.deepStrictEqual([...slowdownBlocksIn(worldOf({ '0,0,0': 'grown_berry_bush' }), box, true)], ['sweet_berry_bush'])
+    assert.deepStrictEqual([...slowdownBlocksIn(worldOf({ '0,0,0': 'sweet_berry_bush' }), box)], ['sweet_berry_bush'])
+    const read = worldOf({})
+    read.getBlock = () => ({ name: 'sweet_berry_bush', getProperties: () => ({ growth: 1 }) })
+    assert.deepStrictEqual([...slowdownBlocksIn(read, box, true)], ['sweet_berry_bush'])
+  })
 })

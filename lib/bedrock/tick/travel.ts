@@ -1,5 +1,5 @@
 // The travel of the tick: gliding, or the fly controls, the jump and the input's push for the travel type.
-import { Box, type BoxLike } from '../math/box.ts'
+import { Box } from '../math/box.ts'
 import { f } from '../math/float.ts'
 import { pitchOf, viewOf, yawOf } from '../math/rotation.ts'
 import { flyingSpeed, verticalFlightControl } from '../movement/flight.ts'
@@ -179,21 +179,15 @@ export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: {
   const reachZ = pressed ? Math.sign(requested.z) * AUTO_JUMP_EPSILON : start.z
   const moved = new Box(aabb.minX + reachX, feet + AUTO_JUMP_EPSILON, aabb.minZ + reachZ, aabb.maxX + reachX, aabb.maxY, aabb.maxZ + reachZ)
   const cellTop = Math.floor(feet + AUTO_JUMP_EPSILON) + 1
+  // (the box starts just above the feet: the ground under them is not in its way)
   let top = -Infinity
-  for (const box of collisionBoxes(ctx.world, moved)) {
-    if (!intersects(box, moved) || box.maxY <= feet + AUTO_JUMP_EPSILON) continue
-    top = Math.max(top, box.maxY)
-  }
+  for (const box of collisionBoxes(ctx.world, moved)) top = Math.max(top, box.maxY)
   // (before 1.21.0 any block above the feet within reach: a stair's lower step too)
   const lowest = ctx.autoJumpAnyStep ? feet + AUTO_JUMP_EPSILON : cellTop - AUTO_JUMP_EPSILON
   if (top < lowest || top - feet > AUTO_JUMP_REACH) return false
   const raised = moved.clone().offset(0, top - feet, 0)
-  if (collisionBoxes(ctx.world, raised).some(box => intersects(box, raised))) return false
+  if (collisionBoxes(ctx.world, raised).length) return false
   st.input!.jumping = true
   jumpFromGround(ctx, entity, tick)
   return true
-}
-
-function intersects (a: BoxLike, b: BoxLike): boolean {
-  return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY && a.minZ < b.maxZ && a.maxZ > b.minZ
 }

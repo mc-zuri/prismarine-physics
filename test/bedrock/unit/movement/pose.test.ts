@@ -174,4 +174,13 @@ describe('bedrock movement/pose', () => {
       assert.ok(!poseChanged(new Set(['startSprinting', 'handledTeleport'])))
     })
   })
+
+  it('only asks to start or stop swimming before 1.20.40: the server\'s restated flag makes it', () => {
+    const st: BedrockState = { swimming: false }
+    applyPoseActions(st, new Set(['startSwimming']), true)
+    assert.strictEqual(st.swimming, false)
+    st.swimming = true
+    applyPoseActions(st, new Set(['stopSwimming']), true)
+    assert.strictEqual(st.swimming, true)
+  })
 })

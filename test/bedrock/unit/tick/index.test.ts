@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import { simulatePlayer } from '../../../../lib/bedrock/tick/index.ts'
-import type { Simulated } from '../../../../lib/bedrock/types.ts'
+import type { Player, Simulated } from '../../../../lib/bedrock/types.ts'
 import { ctx, FLAT, player, worldOf } from '../helpers.ts'
 
 const f = Math.fround
@@ -108,5 +108,147 @@ describe('bedrock tick/index (the tick sequence)', () => {
     const world = worldOf({ '0,0,0': 'ladder', '0,1,0': 'ladder', '0,0,1': 'stone', '0,1,1': 'stone' })
     for (let i = 0; i < 5; i++) simulatePlayer(ctx(world), p)
     assert.ok(p.pos.y > 0.3, `${p.pos.y}`)
+  })
+
+  describe('auto jump (the client option)', () => {
+    // walking +z toward a block one cell ahead, at `z` with `vz` of velocity
+    const walker = (z: number, vz: number, fields = {}) => player([0.5, 0, z], { autoJump: true, vel: new Vec3(0, 0, vz), control: { forward: true }, ...fields })
+    const jumped = (p: Player) => !!p.bedrock!.actions!.has('startJumping')
+
+    it('jumps onto a block reaching to the top of the feet\'s cell, as the jump key does', () => {
+      const p = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), p)
+      assert.ok(jumped(p))
+      assert.ok(p.bedrock!.input!.jumping)
+      const off = walker(0.5, 0.25, { autoJump: false })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), off)
+      assert.ok(!jumped(off))
+    })
+
+    it('climbs a lower step by stepping, from 1.21.0; before, jumps onto any block above the feet', () => {
+      const modern = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' })), modern)
+      assert.ok(!jumped(modern))
+      const older = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules: { autoJumpAnyStep: true } }), older)
+      assert.ok(jumped(older))
+    })
+
+    it('looks ahead by the velocity, from 0.01 a tick, or touching a block it is pressed against', () => {
+      const slow = walker(0.5, 0.005)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), slow)
+      assert.ok(!jumped(slow))
+      const short = walker(0.5, 0.1)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), short)
+      assert.ok(!jumped(short), 'the velocity does not reach the block')
+      const pressed = walker(0.7, 0, { isCollidedHorizontally: true })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), pressed)
+      assert.ok(jumped(pressed))
+    })
+
+    it('does not jump without room above the block, at a block beyond reach, off the ground or in water', () => {
+      const roofed = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab', '0,2,1': 'stone' })), roofed)
+      assert.ok(!jumped(roofed))
+      const fence = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'fence' })), fence)
+      assert.ok(!jumped(fence))
+      const falling = walker(0.5, 0.25, { onGround: false })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), falling)
+      assert.ok(!jumped(falling))
+      const wet = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,0': 'water', '0,1,0': 'water', '0,0,1': 'top_slab' })), wet)
+      assert.ok(!jumped(wet))
+    })
+
+    it('does not jump standing still, and passes the blocks beside the way and the ground under it', () => {
+      const still = player(undefined, { autoJump: true })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), still)
+      assert.ok(!jumped(still))
+      const beside = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '2,0,1': 'top_slab', '0,0,1': 'top_slab', '2,1,1': 'stone' })), beside)
+      assert.ok(jumped(beside), 'the blocks beside the box and its jump are not in the way')
+    })
+
+    it('swims up in lava too, but not swimming, without a move, or with the jump key held', () => {
+      const rules = { rules: { autoJumpInLiquid: true } }
+      const lava = worldOf({ '0,0,0': 'lava', '0,1,0': 'lava' })
+      const flagged = (fields: Record<string, unknown>, world = lava) => {
+        const p = player([0.5, 0.2, 0.5], { autoJump: true, onGround: false, control: { forward: true }, ...fields })
+        simulatePlayer(ctx(world, rules), p)
+        simulatePlayer(ctx(world, rules), p)
+        return p.bedrock!.actions!.has('autoJumpingInWater')
+      }
+      assert.ok(flagged({}))
+      assert.ok(!flagged({ control: {} }))
+      assert.ok(!flagged({ control: { forward: true, jump: true } }))
+      assert.ok(!flagged({ bedrock: { swimming: true } }, worldOf({ '0,0,0': 'water', '0,1,0': 'water' })))
+    })
+
+    it('swims a moving player up in water before 1.19.70, flagging auto_jumping_in_water', () => {
+      const pool = worldOf({ '0,0,0': 'water', '0,1,0': 'water' })
+      const older = player([0.5, 0.2, 0.5], { autoJump: true, onGround: false, control: { forward: true } })
+      const later = player([0.5, 0.2, 0.5], { autoJump: true, onGround: false, control: { forward: true } })
+      simulatePlayer(ctx(pool), older)
+      simulatePlayer(ctx(pool), later)
+      simulatePlayer(ctx(pool, { rules: { autoJumpInLiquid: true } }), older)
+      simulatePlayer(ctx(pool), later)
+      assert.ok(older.bedrock!.actions!.has('autoJumpingInWater'))
+      assert.ok(!later.bedrock!.actions!.has('autoJumpingInWater'))
+      assert.ok(older.vel.y > later.vel.y)
+    })
+  })
+
+  describe('a step\'s reported height', () => {
+    // walking into a bottom slab one cell ahead: the move steps up 0.5
+    const stepper = () => player([0.5, 0, 0.65], { vel: new Vec3(0, 0, 0.2), control: { forward: true } })
+
+    it('reports the height the tick started from on the step\'s tick, from 1.17.0 to 1.20.70', () => {
+      const p = stepper()
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules: { stepReportLags: true } }), p)
+      assert.strictEqual(p.pos.y, 0.5)
+      assert.strictEqual(p.bedrock!.reportedY, 0)
+      const now = stepper()
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' })), now)
+      assert.strictEqual(now.bedrock!.reportedY, undefined)
+    })
+
+    it('slides up to the step before 1.17.0: the height before it, then 0.4 of what is left a tick', () => {
+      const p = stepper()
+      const c = ctx(worldOf({ '0,0,1': 'bottom_slab', '0,0,2': 'bottom_slab' }), { rules: { stepSlides: true } })
+      simulatePlayer(c, p)
+      assert.strictEqual(p.pos.y, 0.5)
+      assert.strictEqual(p.bedrock!.reportedY, 0)
+      simulatePlayer(c, p)
+      assert.strictEqual(p.bedrock!.reportedY, f(0.5 - f(f(0.5) * f(0.4))))
+      for (let i = 0; i < 30; i++) simulatePlayer(c, p)
+      assert.strictEqual(p.bedrock!.reportedY, undefined, 'the slide ended')
+    })
+  })
+
+  describe('the sprint of older clients', () => {
+    const air = (fields = {}) => player([0.5, 10, 0.5], { onGround: false, control: { forward: true, sprint: true }, ...fields })
+
+    it('accelerates a sprint started in the air from the next tick before 1.20.60, at 0.026', () => {
+      const older = air()
+      simulatePlayer(ctx(FLAT, { rules: { airSprintLags: true, airSprintAcceleration: f(0.026) } }), older)
+      const now = air()
+      simulatePlayer(ctx(FLAT), now)
+      assert.ok(older.vel.z < now.vel.z, 'the walking acceleration on the start tick')
+      const next = air()
+      const c = ctx(FLAT, { rules: { airSprintLags: true, airSprintAcceleration: f(0.026) } })
+      simulatePlayer(c, next)
+      const before = next.vel.z
+      simulatePlayer(c, next)
+      assert.ok(next.vel.z > before)
+    })
+
+    it('speeds a sprint started on the ground from the next tick, 1.20.60 to 1.20.80', () => {
+      const older = player(undefined, { control: { forward: true, sprint: true } })
+      simulatePlayer(ctx(FLAT, { rules: { sprintLags: true } }), older)
+      const now = player(undefined, { control: { forward: true, sprint: true } })
+      simulatePlayer(ctx(FLAT), now)
+      assert.ok(older.vel.z < now.vel.z)
+    })
   })
 })
