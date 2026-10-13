@@ -584,7 +584,7 @@ What the server's movement packets write to the player: a teleport, a movement c
 - `function applyMotion (entity: Player, motion: Vec3Like): void` -- Restated actor flags, and the box height sent with a pose. A motion the server sets on the player (a knockback, an explosion): the velocity and nothing else.
 - `interface ActorFlags`
 - `const ACTOR_FLAG_NAMES` -- The actor flags a server restates.
-- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and z (a height the box already has leaves it).
+- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and z; a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
 - `interface ActorRecord` -- A plain actor: position, velocity, ground flag, teleported mark and box.
 - `interface SpatialCorrection` -- A position correction or teleport of a plain actor.
 - `function applySpatialCorrection (actor: ActorRecord, correction: SpatialCorrection, dimensions: Dimensions): ActorRecord` -- A position correction, or a teleport (`op: 'teleport'`): the two differ in that a teleport zeroes the velocity where a correction copies the packet's, and a teleport marks the actor teleported. Both rebuild the box.

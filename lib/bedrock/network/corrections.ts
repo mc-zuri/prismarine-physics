@@ -100,8 +100,8 @@ export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding',
 
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
 // `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and
-// z (a height the box already has leaves it).
-export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number): void {
+// z; a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
+export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void {
   const st = stateOf(entity)
   for (const name of ACTOR_FLAG_NAMES) {
     const value = flags[name]
@@ -114,7 +114,7 @@ export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidt
     if (st.aabb) {
       st.aabb.maxY = f(st.aabb.minY + st.poseHeight)
       st.height = st.poseHeight
-      if (aroundHalfWidth !== undefined && !same) {
+      if (aroundHalfWidth !== undefined && !(same && sameLeavesBox)) {
         const half = f(aroundHalfWidth)
         st.aabb.minX = f(entity.pos.x - half)
         st.aabb.maxX = f(entity.pos.x + half)

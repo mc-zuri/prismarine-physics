@@ -58,10 +58,13 @@ describe('bedrock network/corrections', () => {
     assert.deepStrictEqual([box.minX, box.maxX, box.minZ, box.maxZ, box.maxY], [f(f(0.49875033) - half), f(f(0.49875033) + half), f(5.5 - half), f(5.5 + half), f(1 + f(0.6))])
   })
 
-  it('leaves the box alone for a restated height it already has', () => {
+  it('leaves the box alone for a restated height it already has from 1.20.10, rebuilds it before', () => {
     const p = player([0.5, 2, 5.5], { bedrock: { height: f(1.8), aabb: new Box(0.2031947672367096, 1, 5.2, 0.8031948208808899, 2.8, 5.8) } })
-    setActorFlags(p, { height: 1.8 }, 0.3)
+    setActorFlags(p, { height: 1.8 }, 0.3, true)
     assert.deepStrictEqual([p.bedrock!.aabb!.minX, p.bedrock!.aabb!.maxX], [0.2031947672367096, 0.8031948208808899])
+    const older = player([0.5, 2, 5.5], { bedrock: { height: f(1.8), aabb: new Box(0.2031947672367096, 1, 5.2, 0.8031948208808899, 2.8, 5.8) } })
+    setActorFlags(older, { height: 1.8 }, 0.3)
+    assert.deepStrictEqual([older.bedrock!.aabb!.minX, older.bedrock!.aabb!.maxX], [f(0.5 - f(0.3)), f(0.5 + f(0.3))])
   })
 
   it('writes the restated flags and the box height, keeping the feet', () => {

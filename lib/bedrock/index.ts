@@ -154,7 +154,8 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   physics.applyCorrection = (entity, correction) => applyCorrection(entity, correction, physics.eyeHeight)
   // (before 1.20.40 a box height the server restates rebuilds the box around the position)
   const heightRebuildsBox = !versionAtLeast(registry, 1, 20, 40)
-  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined)
+  const sameHeightLeavesBox = versionAtLeast(registry, 1, 20, 10)
+  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined, sameHeightLeavesBox)
   physics.applyMotion = (entity, motion) => applyMotion(entity, motion)
   // the liquid state of the coming tick, for a caller deciding its inputs on it
   physics.senseLiquids = (entity, w) => senseLiquids(w, sensingBox(entity, physics))
