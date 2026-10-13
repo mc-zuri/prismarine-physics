@@ -331,7 +331,7 @@ export interface Ctx {
   // before 1.20.70: the input of a tick that stepped up reports the height before the step (the next one the height
   // after it)
   stepReportLags?: boolean | undefined
-  // before 1.19.70: with auto jump on, a move in water or lava swims up as a held jump does (auto_jumping_in_water)
+  // before 1.19.80: with auto jump on, a move in water or lava swims up as a held jump does (auto_jumping_in_water)
   autoJumpInLiquid?: boolean | undefined
   // before 1.17.30 and from 1.18.10 to 1.18.30: standing on slime or honey does not slow the player
   noStandOnSlowdown?: boolean | undefined

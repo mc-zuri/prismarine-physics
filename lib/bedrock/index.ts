@@ -118,7 +118,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   // `settings` is the physics object itself, so a caller's change to a tunable reaches the tick
   const physics = settings as BedrockPhysics
   const stepReportLags = !versionAtLeast(registry, 1, 20, 70)
-  const autoJumpInLiquid = !versionAtLeast(registry, 1, 19, 70)
+  const autoJumpInLiquid = !versionAtLeast(registry, 1, 19, 80)
   const noStandOnSlowdown = !versionAtLeast(registry, 1, 17, 30) || (versionAtLeast(registry, 1, 18, 10) && !versionAtLeast(registry, 1, 19, 0))
   const standOnLags = !versionAtLeast(registry, 1, 19, 10)
   const groundSpeedCubedInDouble = versionAtLeast(registry, 1, 17, 30) && !versionAtLeast(registry, 1, 20, 0)

@@ -132,7 +132,7 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   down) and 0.03 at its surface; from 1.19.10 after the move, an upward column 0.3 a cell to at most 0.4 and 0.03 at
   its surface up to 1.19.30, 0.06 to at most 0.7 and 0.1 at its surface from 1.19.40;
 - a sweet berry bush that has not grown slows from 1.20.70;
-- auto jump (the client option, `autoJump` on the player): before 1.19.70 a move in water or lava swims up as a held
+- auto jump (the client option, `autoJump` on the player): before 1.19.80 a move in water or lava swims up as a held
   jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one
   reaching to the top of the feet's cell;
 - north_jump is set with the jump key held out of liquids before 1.21.0;

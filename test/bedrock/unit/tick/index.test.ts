@@ -202,7 +202,7 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(!flagged({ bedrock: { swimming: true } }, worldOf({ '0,0,0': 'water', '0,1,0': 'water' })))
     })
 
-    it('swims a moving player up in water before 1.19.70, flagging auto_jumping_in_water', () => {
+    it('swims a moving player up in water before 1.19.80, flagging auto_jumping_in_water', () => {
       const pool = worldOf({ '0,0,0': 'water', '0,1,0': 'water' })
       const older = player([0.5, 0.2, 0.5], { autoJump: true, onGround: false, control: { forward: true } })
       const later = player([0.5, 0.2, 0.5], { autoJump: true, onGround: false, control: { forward: true } })
