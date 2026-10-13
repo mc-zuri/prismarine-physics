@@ -318,7 +318,7 @@ The player's collision box. The float32 box is the source of truth and the posit
 - `function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): boolean` -- Whether the box was last built or moved at the player's current position.
 - `function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false): BedrockState` -- The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32; before 1.20.10 only the top moves, `heightOnly`), or rebuilt around the position when something else moved the player. Returns the player's state.
 - `function dropBox (st: BedrockState): void` -- Forgets the box, so the next tick rebuilds it around the position.
-- `function applyMovementToBox (entity: Player, applied: Vec3Like): void` -- Moves the box by the applied movement (each axis that moved) and the position with it.
+- `function applyMovementToBox (entity: Player, applied: Vec3Like): void` -- Moves the box by the applied movement (each axis that moved) and the position with it: the feet are the box's floor, and x and z its centre even on an axis that did not move (a box rebuilt around a position, as after a teleport, can centre a float32 step off it).
 - `interface CatchFacts` -- The facts of the move a scaffolding catch reads.
 - `function catchOnScaffolding (world: World, entity: Player, facts: CatchFacts): boolean` -- Scaffolding has no collision, but a player falling past the top of a scaffolding column is caught on it: the fall crossed a whole-block height with scaffolding under the whole footprint below it, and the player was falling from above (or stood on the column's second layer). Moves the box onto the top and returns true when caught.
 

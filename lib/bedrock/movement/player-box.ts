@@ -70,7 +70,9 @@ export function dropBox (st: BedrockState): void {
   st.anchor = new Vec3(NaN, NaN, NaN)
 }
 
-// Moves the box by the applied movement (each axis that moved) and the position with it.
+// Moves the box by the applied movement (each axis that moved) and the position with it: the feet are the box's
+// floor, and x and z its centre even on an axis that did not move (a box rebuilt around a position, as after a
+// teleport, can centre a float32 step off it).
 export function applyMovementToBox (entity: Player, applied: Vec3Like): void {
   const st = entity.bedrock!
   const aabb = st.aabb!
@@ -78,7 +80,6 @@ export function applyMovementToBox (entity: Player, applied: Vec3Like): void {
   if (applied.x !== 0) {
     aabb.minX = f(aabb.minX + applied.x)
     aabb.maxX = f(aabb.maxX + applied.x)
-    pos.x = f((aabb.minX + aabb.maxX) * 0.5)
   }
   if (applied.y !== 0) {
     aabb.minY = f(aabb.minY + applied.y)
@@ -88,8 +89,9 @@ export function applyMovementToBox (entity: Player, applied: Vec3Like): void {
   if (applied.z !== 0) {
     aabb.minZ = f(aabb.minZ + applied.z)
     aabb.maxZ = f(aabb.maxZ + applied.z)
-    pos.z = f((aabb.minZ + aabb.maxZ) * 0.5)
   }
+  pos.x = f((aabb.minX + aabb.maxX) * 0.5)
+  pos.z = f((aabb.minZ + aabb.maxZ) * 0.5)
   st.anchor!.set(pos.x, pos.y, pos.z)
 }
 

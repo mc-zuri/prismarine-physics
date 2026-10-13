@@ -68,6 +68,15 @@ describe('bedrock movement/player-box', () => {
     assert.ok(boxIsCurrent(st, p.pos))
   })
 
+  it('centres x and z on the box even when they did not move (a box built around a teleport)', () => {
+    const p = player([f(0.492), 0, 0.5])
+    const st = ensureBox(p, 1.8, 0.3)
+    applyMovementToBox(p, { x: 0, y: 0, z: 0 })
+    assert.strictEqual(p.pos.x, f((f(f(0.492) - f(0.3)) + f(f(0.492) + f(0.3))) * 0.5))
+    assert.notStrictEqual(p.pos.x, f(0.492), 'a float32 step off the teleport')
+    assert.ok(boxIsCurrent(st, p.pos))
+  })
+
   describe('catching on scaffolding', () => {
     // a scaffolding column at x = z = 0, two cells high
     const column = worldOf({ '0,0,0': 'scaffolding', '0,1,0': 'scaffolding' }, null)
