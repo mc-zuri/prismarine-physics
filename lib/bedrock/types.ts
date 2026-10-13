@@ -355,6 +355,8 @@ export interface Ctx {
   stepSlides?: boolean | undefined
   // 1.16.201: an auto jump while a step slides up leaves the ground without rising
   slideHoldsJump?: boolean | undefined
+  // before 1.16.220: the sprint jump's cosine is indexed by the degrees, as its sine is
+  jumpCosineByDegrees?: boolean | undefined
   // before 1.20.30: a start or stop of swimming only asks the server, which makes it with its restated flag
   swimAwaitsServer?: boolean | undefined
   // before 1.20.10: a pose change moves the box's top only (x and z are not derived again)

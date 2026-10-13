@@ -1,6 +1,6 @@
 // Jumping, and rising or sinking in a liquid with the jump and sneak keys.
 import { f } from '../math/float.ts'
-import { DEG_TO_RAD, tableCosRad, tableSinDeg } from '../math/rotation.ts'
+import { DEG_TO_RAD, tableCosDeg, tableCosRad, tableSinDeg } from '../math/rotation.ts'
 import type { Block, ClimbableKind, Vec3Like } from '../types.ts'
 import { blockName } from '../world/blocks.ts'
 
@@ -36,13 +36,15 @@ export function jumpVelocity (base: number, jumpBoost: number | undefined, reduc
   return f(f(base + boost) * (reduced ? REDUCED_JUMP : 1))
 }
 
-// A sprint jump also pushes 0.2 along the facing direction (`table`: the build's sine table).
-export function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number, table?: Float32Array): void {
+// A sprint jump also pushes 0.2 along the facing direction (`table`: the build's sine table; `cosineByDegrees`: before
+// 1.16.220 the cosine's index comes from the degrees too).
+export function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number, table?: Float32Array, cosineByDegrees = false): void {
   // (the sine's table index from the degrees, the cosine's from the radians: a yaw just short of a step reads the step
   // before it in the sine, as the client's does -- bedrock-observer recordings, sprint jumps at -0.0165 degrees)
   const b = f(boost)
   vel.x = f(vel.x - f(tableSinDeg(yawDeg, table) * b))
-  vel.z = f(f(tableCosRad(f(yawDeg * DEG_TO_RAD), table) * b) + vel.z)
+  const cos = cosineByDegrees ? tableCosDeg(yawDeg, table) : tableCosRad(f(yawDeg * DEG_TO_RAD), table)
+  vel.z = f(f(cos * b) + vel.z)
 }
 
 // The facts the jump reads in a liquid.

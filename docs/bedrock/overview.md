@@ -134,6 +134,8 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one
   reaching to the top of the feet's cell;
 - north_jump is set with the jump key held out of liquids before 1.21.0;
+- the sprint jump's push: its sine's table index comes from the degrees; its cosine's from the radians, from the
+  degrees too before 1.16.220;
 - update_attributes carries no modifiers before 1.19.20: an unboosted movement value (the powder-snow freeze) sets
   the walking speed itself.
 

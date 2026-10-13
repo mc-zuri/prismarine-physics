@@ -67,7 +67,7 @@ export function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): v
   const jumpY = jumpVelocity(ctx.settings.jumpVelocity, entity.jumpBoost, jumpReduced(feet, below))
   if (jumpY > vel.y) vel.y = jumpY
   st.actions!.add('startJumping')
-  if (tick.sprinting) sprintJumpBoost(vel, yawOf(entity), ctx.settings.sprintJumpBoost, ctx.trig.table)
+  if (tick.sprinting) sprintJumpBoost(vel, yawOf(entity), ctx.settings.sprintJumpBoost, ctx.trig.table, !!ctx.jumpCosineByDegrees)
 }
 
 // The jump of the tick, in the client's order: a held jump in the swim pose holds still; on a ladder or vine it climbs

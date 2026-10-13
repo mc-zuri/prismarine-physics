@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import {
   climbSpeed, jumpReduced, jumpVelocity, LADDER_CLIMB_SPEED, liquidJump, SCAFFOLDING_CLIMB_SPEED, sprintJumpBoost, swimPoseHold, waterSink
 } from '../../../../lib/bedrock/movement/jump.ts'
-import { DEG_TO_RAD, tableSinDeg, tableSinRad } from '../../../../lib/bedrock/math/rotation.ts'
+import { DEG_TO_RAD, tableCosDeg, tableCosRad, tableSinDeg, tableSinRad } from '../../../../lib/bedrock/math/rotation.ts'
 import { block } from '../helpers.ts'
 
 const f = Math.fround
@@ -41,6 +41,17 @@ describe('bedrock movement/jump', () => {
     sprintJumpBoost(west, 90, 0.2)
     assert.strictEqual(west.x, f(-0.2))
     assert.ok(Math.abs(west.z) < 1e-7)
+  })
+
+  it('indexes the cosine by the degrees before 1.16.220, a table step off the radians index near -90', () => {
+    const older = { x: 0, y: 0, z: 0 }
+    sprintJumpBoost(older, -90.0439453125, 0.2, undefined, true)
+    const now = { x: 0, y: 0, z: 0 }
+    sprintJumpBoost(now, -90.0439453125, 0.2)
+    assert.strictEqual(older.z, f(f(tableCosDeg(-90.0439453125) * f(0.2)) + 0))
+    assert.strictEqual(now.z, f(f(tableCosRad(f(-90.0439453125 * DEG_TO_RAD)) * f(0.2)) + 0))
+    assert.notStrictEqual(older.z, now.z)
+    assert.strictEqual(older.x, now.x, 'the sine is by the degrees either way')
   })
 
   it('holds a jump in the swim pose with the head out, or between poses', () => {
