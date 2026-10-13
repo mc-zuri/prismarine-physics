@@ -114,7 +114,7 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
   return {
     pitch,
     yaw,
-    position: { x: f(entity.pos.x), y: f(f(entity.pos.y) + f(eyeHeight)), z: f(entity.pos.z) },
+    position: { x: f(entity.pos.x), y: f(f(entity.bedrock?.reportedY ?? entity.pos.y) + f(eyeHeight)), z: f(entity.pos.z) },
     move_vector: { x: input.move.x, z: input.move.z },
     head_yaw: yaw,
     // (in bit order, as the client lists them from 1.26.40)

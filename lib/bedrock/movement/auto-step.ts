@@ -39,5 +39,7 @@ export function moveWithCollisions (world: World, box: Box, requested: Vec3Like,
   const applied = collide(world, box.clone(), requested.x, requested.y, requested.z, mover, limit, report)
   if (!mayStep(onGround, requested, applied)) return applied
   const stepped = tryStep(world, box, requested, applied, stepHeight, mover, limit)
-  return horizontalLengthSq(stepped) > horizontalLengthSq(applied) ? stepped : applied
+  if (!(horizontalLengthSq(stepped) > horizontalLengthSq(applied))) return applied
+  if (report) report.stepUp = stepped.y - applied.y
+  return stepped
 }

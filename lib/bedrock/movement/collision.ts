@@ -16,7 +16,8 @@ export const FULL_DEPENETRATION: Readonly<Vec3Like> = { x: 1, y: 1, z: 1 }
 
 // What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes
 // it was made against.
-export interface SweepReport { totalClip: number, shapes?: Box[] }
+// What a move reports: the clip depths summed, the collision boxes it met, and how far a step raised it.
+export interface SweepReport { totalClip: number, shapes?: Box[], stepUp?: number }
 
 type Axis3 = [number, number, number]
 // An axis index: x, y or z.

@@ -110,6 +110,8 @@ export type SlowdownBlock = 'powder_snow' | 'web' | 'sweet_berry_bush'
 export interface BedrockState {
   // the float32 collision box; the position is derived from it
   aabb?: Box | undefined
+  // the feet height the tick's input reports, where it is not the position's (a step before 1.20.70)
+  reportedY?: number | undefined
   // the box's height, and the position it was last built or moved to (a position that differs means something
   // else moved the player and the box is rebuilt)
   height?: number | undefined
@@ -316,5 +318,8 @@ export interface Ctx {
   trig: Trig
   // from 1.26.20: a slow landing on slime does not bounce, and the landing tick's gravity is corrected for the bounce
   bounceCorrection: boolean
+  // before 1.20.70: the input of a tick that stepped up reports the height before the step (the next one the height
+  // after it)
+  stepReportLags?: boolean | undefined
   world: World
 }
