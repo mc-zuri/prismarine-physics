@@ -77,9 +77,10 @@ export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
   const vel = entity.vel
   const keyHeld = !!(st.input!.jumping || entity.jumpQueued)
-  // (before 1.19.70, with auto jump on, a move in water or lava swims up as a held jump does)
+  // (before 1.19.70, with auto jump on, a move in water or lava swims up as a held jump does, and is flagged with the
+  // jump key held too)
   const move = st.input!.move
-  const autoInLiquid = !keyHeld && !!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)
+  const autoInLiquid = !!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)
   if (autoInLiquid) st.actions!.add('autoJumpingInWater')
   const held = keyHeld || autoInLiquid
   const pressed = held && !st.jumpHeld

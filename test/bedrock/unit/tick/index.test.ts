@@ -170,7 +170,7 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(jumped(beside), 'the blocks beside the box and its jump are not in the way')
     })
 
-    it('swims up in lava too, but not swimming, without a move, or with the jump key held', () => {
+    it('swims up in lava too, flagged with the jump key held too, but not swimming or without a move', () => {
       const rules = { rules: { autoJumpInLiquid: true } }
       const lava = worldOf({ '0,0,0': 'lava', '0,1,0': 'lava' })
       const flagged = (fields: Record<string, unknown>, world = lava) => {
@@ -181,7 +181,7 @@ describe('bedrock tick/index (the tick sequence)', () => {
       }
       assert.ok(flagged({}))
       assert.ok(!flagged({ control: {} }))
-      assert.ok(!flagged({ control: { forward: true, jump: true } }))
+      assert.ok(flagged({ control: { forward: true, jump: true } }))
       assert.ok(!flagged({ bedrock: { swimming: true } }, worldOf({ '0,0,0': 'water', '0,1,0': 'water' })))
     })
 
