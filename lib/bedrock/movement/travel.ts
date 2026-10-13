@@ -110,6 +110,8 @@ export interface SpeedFacts {
   onGround?: boolean | undefined
   slipperiness: number
   soulSand?: boolean | undefined
+  // the sprinting air acceleration, where the version's is not 0.025999999 (before 1.20.60: 0.026)
+  airSprintAcceleration?: number | undefined
 }
 
 // The travel speed on foot: 0.02 in a liquid; 0.02 in the air (0.026 sprinting); on the ground the walking speed
@@ -118,7 +120,7 @@ export function frictionInfluencedSpeed (facts: SpeedFacts): number {
   const affected = movementSpeed(facts.walkSpeed, facts.speedLevel! | 0, facts.slownessLevel! | 0)
   const base = facts.sprintBoost ? f(affected * SPRINT_BOOST) : affected
   if (facts.inWater || facts.inLava) return AIR_ACCEL_WALK
-  if (!facts.onGround) return facts.sprinting ? AIR_ACCEL_SPRINT : AIR_ACCEL_WALK
+  if (!facts.onGround) return facts.sprinting ? facts.airSprintAcceleration ?? AIR_ACCEL_SPRINT : AIR_ACCEL_WALK
   let slip = f(facts.slipperiness)
   if (facts.soulSand) slip = f(slip * SOUL_SAND_FRICTION_MUL)
   const friction = f(slip * AIR_FRICTION_XZ)

@@ -125,7 +125,8 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
     inLava: entity.isInLava,
     onGround: tick.startedOnGround,
     slipperiness: tick.groundFriction,
-    soulSand: blockName(tick.groundBlock) === 'soul_sand' && !(entity.soulSpeed! > 0)
+    soulSand: blockName(tick.groundBlock) === 'soul_sand' && !(entity.soulSpeed! > 0),
+    airSprintAcceleration: ctx.airSprintAcceleration
   })
   if (!entity.isInWater) return speed
   if (tick.swimSpeedMultiplier > 1) return boostedWaterSpeed(speed, tick.swimSpeedMultiplier, entity.depthStrider!)

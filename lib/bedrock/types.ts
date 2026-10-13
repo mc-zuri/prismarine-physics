@@ -327,5 +327,7 @@ export interface Ctx {
   autoJumpInLiquid?: boolean | undefined
   // before 1.19.10: standing on slime or honey does not slow the player
   noStandOnSlowdown?: boolean | undefined
+  // the sprinting air acceleration, where the version's is not 0.025999999 (before 1.20.60: 0.026)
+  airSprintAcceleration?: number | undefined
   world: World
 }
