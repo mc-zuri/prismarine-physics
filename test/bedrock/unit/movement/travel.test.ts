@@ -114,6 +114,15 @@ describe('bedrock movement/travel', () => {
       assert.ok(frictionInfluencedSpeed({ ...base, slipperiness: 0.98 }) < frictionInfluencedSpeed(base))
       assert.ok(frictionInfluencedSpeed({ ...base, soulSand: true }) < frictionInfluencedSpeed(base))
     })
+    it('divides 0.16277136 by the friction cubed from 1.17.30 to 1.19.80, the friction x 0.91 in double', () => {
+      const older = { ...base, cubedInDouble: true }
+      const speed = (k: number): number => f(f(0.1) * f(f(0.16277136) / f(f(k * k) * k)))
+      assert.strictEqual(frictionInfluencedSpeed(older), f(0.1), 'the walking speed on normal ground')
+      assert.strictEqual(frictionInfluencedSpeed({ ...older, slipperiness: 0.98 }), speed(0.98 * f(0.91)))
+      assert.notStrictEqual(frictionInfluencedSpeed({ ...older, slipperiness: 0.98 }), frictionInfluencedSpeed({ ...base, slipperiness: 0.98 }))
+      assert.strictEqual(frictionInfluencedSpeed({ ...older, soulSand: true }), speed(0.6 * 1.225 * f(0.91)))
+      assert.strictEqual(frictionInfluencedSpeed({ ...older, onGround: false }), f(0.02), 'not in the air')
+    })
     it('is 0.02 in the air and in liquids, 0.026 sprinting in the air', () => {
       assert.strictEqual(frictionInfluencedSpeed({ ...base, onGround: false }), f(0.02))
       assert.strictEqual(frictionInfluencedSpeed({ ...base, onGround: false, sprinting: true }), f(0.025999999))

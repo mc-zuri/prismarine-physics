@@ -188,6 +188,8 @@ export interface BedrockState {
   bounce?: { pre: number, post: number } | null | undefined
   // the slowdown blocks the box overlapped at the end of the previous tick
   pendingSlowdowns?: Set<SlowdownBlock> | undefined
+  // before 1.19.10: the slowdown of standing on slime or honey the next tick starts with
+  pendingStandOn?: number | undefined
   // the depenetration state (movement/depenetration.ts), and the server's request to push toward free space
   depenetrationBits?: number | undefined
   pushTowardsClosestSpace?: boolean | undefined
@@ -329,8 +331,13 @@ export interface Ctx {
   stepReportLags?: boolean | undefined
   // before 1.19.70: with auto jump on, a move in water or lava swims up as a held jump does (auto_jumping_in_water)
   autoJumpInLiquid?: boolean | undefined
-  // before 1.19.10: standing on slime or honey does not slow the player
+  // before 1.17.30 and from 1.18.10 to 1.18.30: standing on slime or honey does not slow the player
   noStandOnSlowdown?: boolean | undefined
+  // before 1.19.10: the slowdown of standing on slime or honey acts at the start of the next tick, after the input
+  // reported the velocity
+  standOnLags?: boolean | undefined
+  // 1.17.30 to 1.19.80: the ground speed's friction is cubed partly in double (SpeedFacts.cubedInDouble)
+  groundSpeedCubedInDouble?: boolean | undefined
   // the sprinting air acceleration, where the version's is not 0.025999999 (before 1.20.60: 0.026)
   airSprintAcceleration?: number | undefined
   // before 1.20.60: the air acceleration follows the sprint of the tick before

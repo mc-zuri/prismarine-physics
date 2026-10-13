@@ -9,6 +9,8 @@ export const GROUND_FRICTION = f(f(0.6) * f(0.91))
 // The horizontal friction every move keeps (0.91), times the ground block's slipperiness on the ground.
 export const AIR_FRICTION_XZ = f(0.91)
 const SOUL_SAND_FRICTION_MUL = f(1.225)
+const SOUL_SAND_FRICTION_MUL_D = 1.225
+const LEGACY_GROUND_CUBE = f(0.16277136)
 // Using an item (eating, drawing a bow) scales the speed by 0.35 squared.
 const AIR_ACCEL_WALK = f(0.02)
 const AIR_ACCEL_SPRINT = f(0.025999999)
@@ -112,15 +114,23 @@ export interface SpeedFacts {
   soulSand?: boolean | undefined
   // the sprinting air acceleration, where the version's is not 0.025999999 (before 1.20.60: 0.026)
   airSprintAcceleration?: number | undefined
+  // 1.17.30 to 1.19.80: the ground speed is 0.16277136 over the friction cubed, the friction the slipperiness as
+  // written (not a float32) x 0.91 in double, rounded to float32 at the square and the cube
+  cubedInDouble?: boolean | undefined
 }
 
 // The travel speed on foot: 0.02 in a liquid; 0.02 in the air (0.026 sprinting); on the ground the walking speed
-// scaled by (0.546 / friction)^3, where the friction is the block's slipperiness x 0.91 (soul sand's x1.225).
+// scaled by (0.546 / friction)^3, where the friction is the block's slipperiness x 0.91 (soul sand's x1.225) -- from
+// 1.17.30 to 1.19.80 by 0.16277136 / friction^3, rounded otherwise (cubedInDouble).
 export function frictionInfluencedSpeed (facts: SpeedFacts): number {
   const affected = movementSpeed(facts.walkSpeed, facts.speedLevel! | 0, facts.slownessLevel! | 0)
   const base = facts.sprintBoost ? f(affected * SPRINT_BOOST) : affected
   if (facts.inWater || facts.inLava) return AIR_ACCEL_WALK
   if (!facts.onGround) return facts.sprinting ? facts.airSprintAcceleration ?? AIR_ACCEL_SPRINT : AIR_ACCEL_WALK
+  if (facts.cubedInDouble) {
+    const k = (facts.soulSand ? facts.slipperiness * SOUL_SAND_FRICTION_MUL_D : facts.slipperiness) * AIR_FRICTION_XZ
+    return f(base * f(LEGACY_GROUND_CUBE / f(f(k * k) * k)))
+  }
   let slip = f(facts.slipperiness)
   if (facts.soulSand) slip = f(slip * SOUL_SAND_FRICTION_MUL)
   const friction = f(slip * AIR_FRICTION_XZ)

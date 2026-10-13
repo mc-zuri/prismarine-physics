@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import {
-  applyFriction, applyGravity, bounceGravity, gravityOf, lavaDrag, lavaGravity, verticalDecay, waterDrag, waterGravity, bubbleColumns, legacyBubbleColumns, honeyBlocks, flightVelocity, horizontalFriction, landVelocity, lavaVelocity, levitate,
+  applyFriction, applyGravity, bounceGravity, gravityOf, lavaDrag, lavaGravity, verticalDecay, waterDrag, waterGravity, bubbleColumns, legacyBubbleColumns, honeyBlocks, pendingStandOn, flightVelocity, horizontalFriction, landVelocity, lavaVelocity, levitate,
   standOnSticky, velocityAfterMove, waterVelocity
 } from '../../../../lib/bedrock/tick/after-move.ts'
 import { beginTick } from '../../../../lib/bedrock/tick/begin.ts'
@@ -246,10 +246,26 @@ describe('bedrock tick/after-move', () => {
       assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [f(1 * k), f(1 * k)])
     })
 
-    it('does not slow before 1.19.10', () => {
+    it('does not slow before 1.17.30, nor from 1.18.10 to 1.18.30', () => {
       const s = start(worldOf({}, 0, 'slime'), player(undefined, { vel: vel(1, 0.05, 1) }))
       standOnSticky({ ...s.c, noStandOnSlowdown: true }, s.entity, s.tick)
       assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [1, 1])
+    })
+
+    it('slows the velocity the next tick starts with before 1.19.10', () => {
+      const s = start(worldOf({}, 0, 'slime'), player(undefined, { vel: vel(1, 0.05, 1) }))
+      standOnSticky({ ...s.c, standOnLags: true }, s.entity, s.tick)
+      const k = f(f(f(0.05) * f(0.2)) + f(0.40000001))
+      assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z, s.entity.bedrock.pendingStandOn], [1, 1, k], 'the input reports it unslowed')
+      pendingStandOn(s.entity)
+      assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z, s.entity.bedrock.pendingStandOn], [f(1 * k), f(1 * k), undefined])
+      pendingStandOn(s.entity)
+      assert.strictEqual(s.entity.vel.x, f(1 * k), 'once')
+      // a tick that ends off the block leaves nothing for the next
+      s.entity.bedrock.pendingStandOn = k
+      s.entity.onGround = false
+      standOnSticky({ ...s.c, standOnLags: true }, s.entity, s.tick)
+      assert.strictEqual(s.entity.bedrock.pendingStandOn, undefined)
     })
 
     it('slows a fast fall onto the block too, and takes the block at the edge over the one under the centre', () => {

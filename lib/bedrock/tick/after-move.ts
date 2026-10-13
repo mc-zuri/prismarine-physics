@@ -181,13 +181,28 @@ export function honeyBlocks (ctx: Ctx, entity: Simulated): void {
 }
 
 // Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal
-// velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). From 1.19.10.
+// velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). Not before 1.17.30 nor from 1.18.10
+// to 1.18.30; before 1.19.10 the next tick starts with it (pendingStandOn).
 export function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void {
+  entity.bedrock.pendingStandOn = undefined
   if (ctx.noStandOnSlowdown || !entity.onGround || tick.sneaking) return
   const cell = standingOnCell(ctx.world, entity.pos, entity.bedrock.aabb!)
   if (!STICKY_BLOCKS.has(blockName(blockAt(ctx.world, cell.x, cell.y, cell.z)))) return
   if (!(entity.vel.y < 0.1)) return
   const k = f(f(Math.abs(entity.vel.y) * STAND_ON_PER_SPEED) + STAND_ON_BASE)
+  if (ctx.standOnLags) {
+    entity.bedrock.pendingStandOn = k
+    return
+  }
+  entity.vel.x = f(entity.vel.x * k)
+  entity.vel.z = f(entity.vel.z * k)
+}
+
+// Before 1.19.10: the slowdown of standing on slime or honey the last tick left, on the velocity the tick starts with.
+export function pendingStandOn (entity: Simulated): void {
+  const k = entity.bedrock.pendingStandOn
+  if (k === undefined) return
+  entity.bedrock.pendingStandOn = undefined
   entity.vel.x = f(entity.vel.x * k)
   entity.vel.z = f(entity.vel.z * k)
 }

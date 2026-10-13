@@ -116,7 +116,11 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
 - swimming: before 1.20.40 a start or stop only asks the server, whose restated flag starts or stops it;
 - a pose change (sneaking) moves only the top of the box before 1.20.10, from 1.20.10 the box is centred again;
 - the sneak's edge probe is the box's own width before 1.17.30, shrunk by 0.025 a side from 1.17.30;
-- slime and honey slow a player standing on them from 1.19.10;
+- slime and honey slow a player standing on them from 1.17.30, except from 1.18.10 to 1.18.30; before 1.19.10 the
+  slowdown acts at the start of the next tick, after the input reported the velocity;
+- the ground speed: from 1.17.30 to 1.19.80 the walking speed times 0.16277136 over the friction cubed, the friction
+  the block's slipperiness as written times 0.91 in double, rounded to float32 at the square and the cube; before and
+  after, times (0.546 / friction) cubed in float32;
 - bubble columns: before 1.19.10 they push before the move, 0.3 a cell inside the column (to at most 0.4 up, -0.3
   down) and 0.03 at its surface; from 1.19.10 after the move, an upward column 0.3 a cell to at most 0.4 and 0.03 at
   its surface up to 1.19.30, 0.06 to at most 0.7 and 0.1 at its surface from 1.19.40;

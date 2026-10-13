@@ -9,7 +9,7 @@ import type { Ctx, Player, Simulated } from '../types.ts'
 import { senseLiquids } from '../world/liquids.ts'
 import { collisionBoxes } from '../world/blocks.ts'
 import { slowdownBlocksIn } from '../world/slowdown-blocks.ts'
-import { bubbleColumns, honeyBlocks, legacyBubbleColumns, standOnSticky, velocityAfterMove } from './after-move.ts'
+import { bubbleColumns, honeyBlocks, legacyBubbleColumns, pendingStandOn, standOnSticky, velocityAfterMove } from './after-move.ts'
 import { beginTick } from './begin.ts'
 import { climbBeforeMove, climbOnPush, climbOutOfLiquid } from './climb.ts'
 import { dolphinBoost, tickMovementEffects } from './dolphin.ts'
@@ -145,6 +145,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
     return entity
   }
   // (the velocity the tick starts its travel with: auto jump looks ahead by it)
+  pendingStandOn(entity)
   const startVelocity = { x: entity.vel.x, z: entity.vel.z }
   if (!travelPhase(ctx, entity, tick)) {
     tickMovementEffects(entity)

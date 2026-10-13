@@ -119,7 +119,9 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const physics = settings as BedrockPhysics
   const stepReportLags = !versionAtLeast(registry, 1, 20, 70)
   const autoJumpInLiquid = !versionAtLeast(registry, 1, 19, 70)
-  const noStandOnSlowdown = !versionAtLeast(registry, 1, 19, 10)
+  const noStandOnSlowdown = !versionAtLeast(registry, 1, 17, 30) || (versionAtLeast(registry, 1, 18, 10) && !versionAtLeast(registry, 1, 19, 0))
+  const standOnLags = !versionAtLeast(registry, 1, 19, 10)
+  const groundSpeedCubedInDouble = versionAtLeast(registry, 1, 17, 30) && !versionAtLeast(registry, 1, 20, 0)
   const airSprintAcceleration = versionAtLeast(registry, 1, 20, 60) ? undefined : f(0.026)
   const airSprintLags = !versionAtLeast(registry, 1, 20, 60)
   const youngBushesIdle = !versionAtLeast(registry, 1, 20, 70)
@@ -135,7 +137,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, swimAwaitsServer, poseResizesHeight, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, swimAwaitsServer, poseResizesHeight, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)

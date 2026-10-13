@@ -57,6 +57,37 @@ describe('bedrock physics object', () => {
     assert.deepStrictEqual(drags('1.19.0'), [0.06, 0.7, 0.1])
   })
 
+  it('slows a player standing on slime from 1.17.30 (on the next tick before 1.19.10), but not from 1.18.10 to 1.18.30', () => {
+    const slime = worldOf({}, 0, 'slime')
+    const ticks = (version: string) => {
+      const physics = Physics(registry(version), slime)
+      const p = player([0.5, 0, 0.5], { vel: new Vec3(0.1, 0, 0.1) })
+      physics.simulatePlayer(p, slime)
+      const first = p.vel.x
+      physics.simulatePlayer(p, slime)
+      return [first, p.vel.x]
+    }
+    const none = ticks('1.17.10')
+    assert.ok(ticks('1.19.10')[0]! < none[0]!, 'on the tick')
+    assert.deepStrictEqual(ticks('1.18.30'), none)
+    const lagging = ticks('1.19.0')
+    assert.strictEqual(lagging[0], none[0])
+    assert.ok(lagging[1]! < none[1]!, 'on the next tick')
+    assert.deepStrictEqual(ticks('1.17.30'), lagging)
+  })
+
+  it('cubes the friction of the ground speed partly in double from 1.17.30 to 1.19.80', () => {
+    const ice = worldOf({}, 0, 'ice')
+    const first = (version: string) => {
+      const p = player([0.5, 0, 0.5], { control: { forward: true } })
+      Physics(registry(version), ice).simulatePlayer(p, ice)
+      return p.vel.z
+    }
+    assert.notStrictEqual(first('1.19.80'), first('1.20.0'))
+    assert.strictEqual(first('1.17.30'), first('1.19.80'))
+    assert.strictEqual(first('1.17.10'), first('1.20.0'))
+  })
+
   it('builds the input packet with its eye height', () => {
     const physics = Physics(registry('1.26.20'), FLAT)
     const p = player([0, 64, 0])
