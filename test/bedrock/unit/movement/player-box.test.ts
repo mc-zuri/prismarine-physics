@@ -124,7 +124,7 @@ describe('bedrock movement/player-box', () => {
     })
   })
 
-  it('moves only the top of the box on a pose change before 1.20.10', () => {
+  it('moves only the top of the box on a pose change before 1.20.30', () => {
     const p = player([0.3000001, 0, 0.5])
     const st = ensureBox(p, 1.8, 0.3)
     const before = [st.aabb!.minX, st.aabb!.maxX, st.aabb!.minZ, st.aabb!.maxZ]

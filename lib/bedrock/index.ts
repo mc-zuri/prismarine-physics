@@ -133,7 +133,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const swimSprintStopsOnMove = versionAtLeast(registry, 1, 21, 80) && !versionAtLeast(registry, 1, 21, 90)
   const wallKeepsSprint = versionAtLeast(registry, 1, 21, 60) && !versionAtLeast(registry, 1, 21, 70)
   const swimAwaitsServer = !versionAtLeast(registry, 1, 20, 30)
-  const poseResizesHeight = !versionAtLeast(registry, 1, 20, 10)
+  const poseResizesHeight = !versionAtLeast(registry, 1, 20, 30)
   const sneakProbeUnshrunk = !versionAtLeast(registry, 1, 17, 30)
   const bubblesBeforeMove = !versionAtLeast(registry, 1, 19, 10)
   // (1.19.10 to 1.19.30: an upward column pushes 0.3 a cell inside it to at most 0.4, and 0.03 at its surface)

@@ -50,12 +50,21 @@ describe('bedrock network/corrections', () => {
     assert.deepStrictEqual([p.vel.x, p.vel.y, p.vel.z, p.pos.y, p.onGround], [f(0.1), f(0.4), f(-0.2), 2, true])
   })
 
-  it('rebuilds the box around the position on a restated height before 1.20.30', () => {
+  it('rebuilds the box around the position on a restated height before 1.20.40', () => {
     const p = player([0.49875033, 2, 5.5], { bedrock: { aabb: new Box(0.19875031, 1, 5.2, 0.79875034, 2.8, 5.8) } })
     setActorFlags(p, { height: 0.6 }, 0.3)
     const half = f(0.3)
     const box = p.bedrock!.aabb!
     assert.deepStrictEqual([box.minX, box.maxX, box.minZ, box.maxZ, box.maxY], [f(f(0.49875033) - half), f(f(0.49875033) + half), f(5.5 - half), f(5.5 + half), f(1 + f(0.6))])
+  })
+
+  it('keeps the box own half extents, unrounded, rebuilding it for the height it already has', () => {
+    const p = player([0.5, 2, 5.5], { bedrock: { height: f(1.8), aabb: new Box(0.2031947672367096, 1, 5.2, 0.8031948208808899, 2.8, 5.8) } })
+    setActorFlags(p, { height: 1.8 }, 0.3)
+    const box = p.bedrock!.aabb!
+    const hx = (0.8031948208808899 - 0.2031947672367096) * 0.5
+    assert.deepStrictEqual([box.minX, box.maxX], [f(0.5 - hx), f(0.5 + hx)])
+    assert.strictEqual(box.minX, 0.19999997317790985, 'not 0.5 less a float32 0.3')
   })
 
   it('writes the restated flags and the box height, keeping the feet', () => {

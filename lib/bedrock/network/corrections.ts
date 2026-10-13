@@ -99,7 +99,8 @@ export interface ActorFlags {
 export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding', 'crawling', 'pushTowardsClosestSpace', 'spinning'] as const
 
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
-// `aroundHalfWidth` (before 1.20.40) the box is also rebuilt around the position, that half width on x and z.
+// `aroundHalfWidth` (before 1.20.40) the box is also rebuilt around the position: that half width on x and z for a new
+// height, the box's own half extents for the height it has.
 export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number): void {
   const st = stateOf(entity)
   for (const name of ACTOR_FLAG_NAMES) {
@@ -108,16 +109,20 @@ export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidt
   }
   if (typeof flags.gliding === 'boolean') entity.elytraFlying = flags.gliding
   if (typeof flags.height === 'number') {
+    const same = st.height !== undefined && f(st.height) === f(flags.height)
     st.poseHeight = f(flags.height)
     if (st.aabb) {
       st.aabb.maxY = f(st.aabb.minY + st.poseHeight)
       st.height = st.poseHeight
       if (aroundHalfWidth !== undefined) {
+        // (a height the box already has keeps the box's own half extents, unrounded; a new one the half width)
         const half = f(aroundHalfWidth)
-        st.aabb.minX = f(entity.pos.x - half)
-        st.aabb.maxX = f(entity.pos.x + half)
-        st.aabb.minZ = f(entity.pos.z - half)
-        st.aabb.maxZ = f(entity.pos.z + half)
+        const hx = same ? (st.aabb.maxX - st.aabb.minX) * 0.5 : half
+        const hz = same ? (st.aabb.maxZ - st.aabb.minZ) * 0.5 : half
+        st.aabb.minX = f(entity.pos.x - hx)
+        st.aabb.maxX = f(entity.pos.x + hx)
+        st.aabb.minZ = f(entity.pos.z - hz)
+        st.aabb.maxZ = f(entity.pos.z + hz)
       }
     }
   }
