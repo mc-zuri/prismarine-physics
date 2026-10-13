@@ -314,7 +314,7 @@ The player's collision box. The float32 box is the source of truth and the posit
 - `interface Dimensions` -- An entity's box size: width, height, and the offset of its floor below the position.
 - `function boxAround (position: Vec3Like, dimensions: Dimensions): BoxLike` -- The box of an entity at `position`: centred on x and z, its floor the position less the vertical offset and its ceiling that floor plus the height (not the position plus the height less the offset, a different float32).
 - `function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): boolean` -- Whether the box was last built or moved at the player's current position.
-- `function ensureBox (entity: Player, height: number, halfWidth: number): BedrockState` -- The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32), or rebuilt around the position when something else moved the player. Returns the player's state.
+- `function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false): BedrockState` -- The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32; before 1.20.10 only the top moves, `heightOnly`), or rebuilt around the position when something else moved the player. Returns the player's state.
 - `function dropBox (st: BedrockState): void` -- Forgets the box, so the next tick rebuilds it around the position.
 - `function applyMovementToBox (entity: Player, applied: Vec3Like): void` -- Moves the box by the applied movement (each axis that moved) and the position with it.
 - `interface CatchFacts` -- The facts of the move a scaffolding catch reads.

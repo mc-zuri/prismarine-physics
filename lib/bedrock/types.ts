@@ -346,5 +346,7 @@ export interface Ctx {
   stepSlides?: boolean | undefined
   // before 1.20.40: a start or stop of swimming only asks the server, which makes it with its restated flag
   swimAwaitsServer?: boolean | undefined
+  // before 1.20.10: a pose change moves the box's top only (x and z are not derived again)
+  poseResizesHeight?: boolean | undefined
   world: World
 }
