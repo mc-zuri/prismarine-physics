@@ -8,10 +8,10 @@
 //   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It
 //            differs from the scalar routines on about four fifths of angles, by one float32 step.
 //
-//   table  - the 65536-entry sine table: the sine of i / 10430.378 (65536 / 2 pi), every step in float32, by the
-//            build's routine: the scalar sinf from 1.26.20 (equal to the game's table on every entry), the paired
-//            routine's sine up to 1.26.10 (x_paired_sinf, the routine's kernel on radians; bedrock-observer
-//            recordings, the sprint jumps of 1.16.220 to 1.26.13).
+//   table  - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf
+//            of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired
+//            routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536)
+//            (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
 //
 // Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one
 // float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
@@ -64,13 +64,15 @@ const wasm = loadCrt()
 
 const DEG_TO_RAD = f(0.017453292)
 const TABLE_STEPS_PER_RADIAN = f(10430.378) // 65536 / (2 pi)
+// The paired builds' table steps by 2 pi / 65536 in float32 (an angle of i x the step, not i / 10430.378).
+const TABLE_STEP = f(Math.PI * 2 / 65536)
 const approxSin = (deg: number): number => f(Math.sin(f(f(deg) * DEG_TO_RAD)))
 const approxCos = (deg: number): number => f(Math.cos(f(f(deg) * DEG_TO_RAD)))
 
 // The sine table of a loaded module (`paired`: built with the paired routine's sine), or Math.sin of the same angles
 // without one.
 export function makeSineTable (crt: CrtExports | null, routine: 'scalar' | 'paired' = 'scalar'): Float32Array {
-  if (crt && routine === 'paired') return Float32Array.from({ length: 65536 }, (_, i) => crt.x_paired_sinf(f(i / TABLE_STEPS_PER_RADIAN)))
+  if (crt && routine === 'paired') return Float32Array.from({ length: 65536 }, (_, i) => crt.x_paired_sinf(f(i * TABLE_STEP)))
   if (crt) return new Float32Array(crt.memory.buffer, crt.x_sin_table(), 65536).slice()
   const table = new Float32Array(65536)
   for (let i = 0; i < 65536; i++) table[i] = Math.sin(f(i / TABLE_STEPS_PER_RADIAN))

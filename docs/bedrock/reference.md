@@ -496,7 +496,7 @@ The float sine and cosine the travel rotates the input with, in the two shapes t
 
 scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running            runtime on 500,000 angles.   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It            differs from the scalar routines on about four fifths of angles, by one float32 step.
 
-table  - the 65536-entry sine table: the sine of i / 10430.378 (65536 / 2 pi), every step in float32, by the            build's routine: the scalar sinf from 1.26.20 (equal to the game's table on every entry), the paired            routine's sine up to 1.26.10 (x_paired_sinf, the routine's kernel on radians; bedrock-observer            recordings, the sprint jumps of 1.16.220 to 1.26.13).
+table  - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf            of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired            routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536)            (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
 
 Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
 
