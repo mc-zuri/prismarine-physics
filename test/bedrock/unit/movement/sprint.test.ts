@@ -103,6 +103,9 @@ describe('bedrock movement/sprint', () => {
   it('keeps a swimmer sprinting in water and stops it out of the water', () => {
     assert.strictEqual(sprintTrigger(fresh({ sprinting: true }), facts({ swimming: true, wasInWater: true, move: { x: 1, z: 0 } })).stop, false)
     assert.strictEqual(sprintTrigger(fresh({ sprinting: true }), facts({ swimming: true, wasInWater: false })).stop, true)
+    // 1.21.80: also when the move no longer holds the sprint
+    assert.strictEqual(sprintTrigger(fresh({ sprinting: true }), facts({ swimming: true, wasInWater: true, move: { x: 0, z: 0 }, swimStopsOnMove: true })).stop, true)
+    assert.strictEqual(sprintTrigger(fresh({ sprinting: true }), facts({ swimming: true, wasInWater: true, move: { x: 0, z: 1 }, swimStopsOnMove: true })).stop, false)
   })
 
   it('stops a sprint jumping in water, and a hungry one', () => {

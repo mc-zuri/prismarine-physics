@@ -28,6 +28,8 @@ export interface SprintFacts {
   allowed?: boolean | undefined
   // overrides the hunger limit derived from food and mayFly
   hungerLimited?: boolean | undefined
+  // 1.21.80: a swimmer's sprint also stops when the move no longer holds it (not only out of the water)
+  swimStopsOnMove?: boolean | undefined
 }
 
 // The sprint decision: sprinting after it, a stop requested, a touch cancel, and the start / stop actions raised.
@@ -104,7 +106,7 @@ export function sprintTrigger (st: BedrockState, facts: SprintFacts): SprintRequ
   request.stopSprinting = !stillForward(facts.move, allowed) || obstructed(st, facts.pos) || request.sprintCanceled
 
   let stop: boolean
-  if (facts.swimming) stop = !facts.wasInWater
+  if (facts.swimming) stop = !facts.wasInWater || (!!facts.swimStopsOnMove && !stillForward(facts.move, allowed))
   else if (facts.wasInWater && st.jumpingFlag) stop = true
   else stop = request.stopSprinting || limited
   if (stop) {
