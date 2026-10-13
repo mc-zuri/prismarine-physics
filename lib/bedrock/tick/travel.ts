@@ -120,7 +120,9 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
     sprintBoost: parts.boost,
     speedLevel: entity.speed,
     slownessLevel: entity.slowness,
-    sprinting: tick.sprinting,
+    // (before 1.20.60 the air acceleration follows the sprint of the tick before: a sprint started in the air speeds
+    // it from the next tick)
+    sprinting: ctx.airSprintLags ? tick.wasSprinting : tick.sprinting,
     inWater: entity.isInWater,
     inLava: entity.isInLava,
     onGround: tick.startedOnGround,

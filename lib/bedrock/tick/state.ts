@@ -16,6 +16,8 @@ export interface TickState {
   travel: XZ
   // the sprint and sneak flags after this tick's triggers
   sprinting: boolean
+  // the sprint the last tick left
+  wasSprinting: boolean
   sneaking: boolean
   // a teleport was handled since the last tick: the tick ends after the jump
   teleported: boolean
@@ -48,6 +50,7 @@ export function newTick (control: Control): TickState {
     flyIntent: false,
     travel: { x: 0, z: 0 },
     sprinting: false,
+    wasSprinting: false,
     sneaking: false,
     teleported: false,
     gliding: false,

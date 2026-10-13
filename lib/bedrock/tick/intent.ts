@@ -35,6 +35,8 @@ export function readInput (entity: Simulated, tick: TickState): void {
 // decision reads. Starts the tick's action set.
 export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): SprintRequest {
   const st = entity.bedrock
+  // (the sprint as the last tick left it: the air acceleration of older versions reads it)
+  tick.wasSprinting = !!st.sprinting
   st.actions = new Set()
   if (entity.itemUseStarted) st.actions.add('startUsingItem')
   entity.itemUseStarted = false

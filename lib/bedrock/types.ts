@@ -329,5 +329,7 @@ export interface Ctx {
   noStandOnSlowdown?: boolean | undefined
   // the sprinting air acceleration, where the version's is not 0.025999999 (before 1.20.60: 0.026)
   airSprintAcceleration?: number | undefined
+  // before 1.20.60: the air acceleration follows the sprint of the tick before
+  airSprintLags?: boolean | undefined
   world: World
 }
