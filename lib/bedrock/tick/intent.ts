@@ -139,7 +139,7 @@ export function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint
     move: st.input!.move
   })
   raisePoseActions(st, changes, actions)
-  applyPoseActions(st, actions)
+  applyPoseActions(st, actions, ctx.swimAwaitsServer)
 
   st.headInWater = eyeInWater
   st.view = view

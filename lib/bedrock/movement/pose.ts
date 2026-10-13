@@ -188,9 +188,11 @@ export function raisePoseActions (st: BedrockState, changes: PoseChanges, action
 }
 
 // The actions applied to the flags, each start before its stop (both on one tick leave the flag off).
-export function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>): void {
-  if (actions.has('startSwimming')) st.swimming = true
-  if (actions.has('stopSwimming')) st.swimming = false
+// `swimAwaitsServer`: a start or stop of swimming only asks for it; the server's restated flag makes it (before
+// 1.20.40).
+export function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>, swimAwaitsServer = false): void {
+  if (actions.has('startSwimming') && !swimAwaitsServer) st.swimming = true
+  if (actions.has('stopSwimming') && !swimAwaitsServer) st.swimming = false
   if (actions.has('startCrawling')) st.crawling = true
   if (actions.has('stopCrawling')) st.crawling = false
   if (actions.has('startSneaking')) st.sneaking = true
