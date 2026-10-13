@@ -335,5 +335,10 @@ export interface Ctx {
   airSprintLags?: boolean | undefined
   // before 1.20.70: a sweet berry bush that has not grown does not slow
   youngBushesIdle?: boolean | undefined
+  // before 1.21.0: auto jump climbs any block above the feet within reach, not only one reaching to the top of the
+  // feet's cell
+  autoJumpAnyStep?: boolean | undefined
+  // 1.20.60 to 1.20.80: a sprint started speeds the travel from the next tick, on the ground and in the air
+  sprintLags?: boolean | undefined
   world: World
 }

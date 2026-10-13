@@ -116,14 +116,16 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
   if (tick.flying) return flyingSpeed(typeof entity.flySpeed === 'number' ? entity.flySpeed : ctx.settings.flySpeed, tick.sprinting)
   const walk = walkSpeed(entity, ctx.settings)
   const parts = walkSpeedParts(entity, ctx.settings)
+  // (1.20.60 to 1.20.80: a sprint started this tick speeds the travel from the next, on the ground too)
+  const boostLags = !!ctx.sprintLags && !tick.wasSprinting
   const speed = frictionInfluencedSpeed({
     walkSpeed: parts.walk,
-    sprintBoost: parts.boost,
+    sprintBoost: parts.boost && !boostLags,
     speedLevel: entity.speed,
     slownessLevel: entity.slowness,
     // (before 1.20.60 the air acceleration follows the sprint of the tick before: a sprint started in the air speeds
     // it from the next tick)
-    sprinting: ctx.airSprintLags ? tick.wasSprinting : tick.sprinting,
+    sprinting: ctx.airSprintLags || ctx.sprintLags ? tick.wasSprinting : tick.sprinting,
     inWater: entity.isInWater,
     inLava: entity.isInLava,
     onGround: tick.startedOnGround,
@@ -156,17 +158,16 @@ export function travel (ctx: Ctx, entity: Simulated, tick: TickState): void {
 const AUTO_JUMP_REACH = 1.25
 const AUTO_JUMP_EPSILON = 0.0001
 
-// Auto jump (the client option): standing, moving and not sneaking, a player whose box, carried by the velocity it
+// Auto jump (the client option): standing and not sneaking, a player whose box, carried by the velocity it
 // started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or
 // above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with
 // room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the
 // rising box onto the stair). `start` is the velocity the tick started with. Returns whether it jumped.
 export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: { x: number, z: number }): boolean {
   const st = entity.bedrock
-  const move = st.input!.move
   const requested = tick.requested
   if (!entity.autoJump || !tick.startedOnGround || tick.sneaking || tick.flying || entity.jumpTicks) return false
-  if (entity.isInWater || entity.isInLava || st.climbable || (move.x === 0 && move.z === 0)) return false
+  if (entity.isInWater || entity.isInLava || st.climbable) return false
   if (requested.x === 0 && requested.z === 0) return false
   const aabb = st.aabb!
   const feet = aabb.minY
@@ -179,7 +180,9 @@ export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: {
     if (!intersects(box, moved) || box.maxY <= feet + AUTO_JUMP_EPSILON) continue
     top = Math.max(top, box.maxY)
   }
-  if (top < cellTop - AUTO_JUMP_EPSILON || top - feet > AUTO_JUMP_REACH) return false
+  // (before 1.21.0 any block above the feet within reach: a stair's lower step too)
+  const lowest = ctx.autoJumpAnyStep ? feet + AUTO_JUMP_EPSILON : cellTop - AUTO_JUMP_EPSILON
+  if (top < lowest || top - feet > AUTO_JUMP_REACH) return false
   const raised = moved.clone().offset(0, top - feet, 0)
   if (collisionBoxes(ctx.world, raised).some(box => intersects(box, raised))) return false
   st.input!.jumping = true
