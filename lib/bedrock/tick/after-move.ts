@@ -173,9 +173,9 @@ export function honeyBlocks (ctx: Ctx, entity: Simulated): void {
 }
 
 // Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal
-// velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too).
+// velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). From 1.19.10.
 export function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void {
-  if (!entity.onGround || tick.sneaking) return
+  if (ctx.noStandOnSlowdown || !entity.onGround || tick.sneaking) return
   const cell = standingOnCell(ctx.world, entity.pos, entity.bedrock.aabb!)
   if (!STICKY_BLOCKS.has(blockName(blockAt(ctx.world, cell.x, cell.y, cell.z)))) return
   if (!(entity.vel.y < 0.1)) return

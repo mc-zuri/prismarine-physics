@@ -325,5 +325,7 @@ export interface Ctx {
   stepReportLags?: boolean | undefined
   // before 1.19.70: with auto jump on, a move in water or lava swims up as a held jump does (auto_jumping_in_water)
   autoJumpInLiquid?: boolean | undefined
+  // before 1.19.10: standing on slime or honey does not slow the player
+  noStandOnSlowdown?: boolean | undefined
   world: World
 }
