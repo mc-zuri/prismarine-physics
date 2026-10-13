@@ -75,7 +75,12 @@ export function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): v
 export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
   const vel = entity.vel
-  const held = !!(st.input!.jumping || entity.jumpQueued)
+  const keyHeld = !!(st.input!.jumping || entity.jumpQueued)
+  // (before 1.19.70, with auto jump on, a move in water or lava swims up as a held jump does)
+  const move = st.input!.move
+  const autoInLiquid = !keyHeld && !!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)
+  if (autoInLiquid) st.actions!.add('autoJumpingInWater')
+  const held = keyHeld || autoInLiquid
   const pressed = held && !st.jumpHeld
   st.jumpHeld = held
   // flying as the client holds it (its own toggle), not the server's flag it has not restated yet

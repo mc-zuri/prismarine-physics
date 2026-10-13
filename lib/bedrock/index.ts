@@ -118,7 +118,8 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   // `settings` is the physics object itself, so a caller's change to a tunable reaches the tick
   const physics = settings as BedrockPhysics
   const stepReportLags = !versionAtLeast(registry, 1, 20, 70)
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, world: w })
+  const autoJumpInLiquid = !versionAtLeast(registry, 1, 19, 70)
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
