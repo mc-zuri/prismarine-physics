@@ -55,7 +55,8 @@ export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): Spr
     swimming: !!st.swimming,
     pos: entity.pos,
     touch: false,
-    swimStopsOnMove: ctx.swimSprintStopsOnMove
+    swimStopsOnMove: ctx.swimSprintStopsOnMove,
+    wallKeepsSprint: ctx.wallKeepsSprint
   })
   if (request.start) setSprintBoost(entity, ctx.settings, true)
   if (request.stop) setSprintBoost(entity, ctx.settings, false)

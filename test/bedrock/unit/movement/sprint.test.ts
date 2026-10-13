@@ -86,6 +86,9 @@ describe('bedrock movement/sprint', () => {
   it('stops a sprint that ran into a wall on its main axis', () => {
     const st = fresh({ sprinting: true, lastRequested: { x: 0, y: 0, z: 0.3 }, lastPos: { x: 0, y: 0, z: 5 } })
     assert.ok(obstructed(st, { x: 0, y: 0, z: 5 }))
+    const walled = () => fresh({ sprinting: true, lastRequested: { x: 0, y: 0, z: 0.3 }, lastPos: { x: 0, y: 0, z: 5 } })
+    assert.strictEqual(sprintTrigger(walled(), facts({ pos: { x: 0, y: 0, z: 5 } })).stop, true)
+    assert.strictEqual(sprintTrigger(walled(), facts({ pos: { x: 0, y: 0, z: 5 }, wallKeepsSprint: true })).stop, false, '1.21.60')
     assert.strictEqual(sprintTrigger(st, facts({ pos: { x: 0, y: 0, z: 5 } })).stop, true)
     const sideways = { lastRequested: { x: 0.3, y: 0, z: 0 }, lastPos: { x: 2, y: 0, z: 0 } }
     assert.ok(obstructed(sideways, { x: 2, y: 0, z: 1 }))

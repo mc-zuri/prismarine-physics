@@ -30,6 +30,8 @@ export interface SprintFacts {
   hungerLimited?: boolean | undefined
   // 1.21.80: a swimmer's sprint also stops when the move no longer holds it (not only out of the water)
   swimStopsOnMove?: boolean | undefined
+  // 1.21.60: running into a wall does not stop the sprint
+  wallKeepsSprint?: boolean | undefined
 }
 
 // The sprint decision: sprinting after it, a stop requested, a touch cancel, and the start / stop actions raised.
@@ -103,7 +105,7 @@ export function sprintTrigger (st: BedrockState, facts: SprintFacts): SprintRequ
   if (!started && !wasSprinting) return request
 
   request.sprintCanceled = !!st.sprintingOnInput && !facts.sprintDown && !!facts.touch
-  request.stopSprinting = !stillForward(facts.move, allowed) || obstructed(st, facts.pos) || request.sprintCanceled
+  request.stopSprinting = !stillForward(facts.move, allowed) || (!facts.wallKeepsSprint && obstructed(st, facts.pos)) || request.sprintCanceled
 
   let stop: boolean
   if (facts.swimming) stop = !facts.wasInWater || (!!facts.swimStopsOnMove && !stillForward(facts.move, allowed))

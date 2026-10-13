@@ -131,6 +131,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const slideHoldsJump = !versionAtLeast(registry, 1, 16, 210)
   const jumpCosineByDegrees = !versionAtLeast(registry, 1, 16, 220)
   const swimSprintStopsOnMove = versionAtLeast(registry, 1, 21, 80) && !versionAtLeast(registry, 1, 21, 90)
+  const wallKeepsSprint = versionAtLeast(registry, 1, 21, 60) && !versionAtLeast(registry, 1, 21, 70)
   const swimAwaitsServer = !versionAtLeast(registry, 1, 20, 30)
   const poseResizesHeight = !versionAtLeast(registry, 1, 20, 10)
   const sneakProbeUnshrunk = !versionAtLeast(registry, 1, 17, 30)
@@ -140,7 +141,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, swimAwaitsServer, poseResizesHeight, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
