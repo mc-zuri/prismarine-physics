@@ -1,4 +1,5 @@
 // The travel of the tick: gliding, or the fly controls, the jump and the input's push for the travel type.
+import { Box, type BoxLike } from '../math/box.ts'
 import { f } from '../math/float.ts'
 import { pitchOf, viewOf, yawOf } from '../math/rotation.ts'
 import { flyingSpeed, verticalFlightControl } from '../movement/flight.ts'
@@ -8,7 +9,7 @@ import { boostedWaterSpeed } from '../movement/dolphin.ts'
 import { fireworkBoost, GLIDE_BOOST_RATE } from '../movement/movement-effects.ts'
 import { depthStriderLevel, depthStriderSpeed, frictionInfluencedSpeed, movementSpeed, moveRelative, walkSpeed, walkSpeedParts } from '../movement/travel.ts'
 import type { Ctx, Simulated } from '../types.ts'
-import { blockAt, blockName, standingOnBlock } from '../world/blocks.ts'
+import { blockAt, blockName, collisionBoxes, standingOnBlock } from '../world/blocks.ts'
 import type { TickState } from './state.ts'
 
 const SWIM_STEER_STEEP = f(-0.2)
@@ -149,4 +150,43 @@ export function swimSteering (entity: Simulated): void {
 export function travel (ctx: Ctx, entity: Simulated, tick: TickState): void {
   moveRelative(entity.vel, yawOf(entity), tick.travel.x, tick.travel.z, travelSpeed(ctx, entity, tick), ctx.trig)
   swimSteering(entity)
+}
+
+// How high above the feet an obstacle may reach for auto jump to climb it.
+const AUTO_JUMP_REACH = 1.25
+const AUTO_JUMP_EPSILON = 0.0001
+
+// Auto jump (the client option): standing, moving and not sneaking, a player whose box, carried by the velocity it
+// started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or
+// above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with
+// room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the
+// rising box onto the stair). `start` is the velocity the tick started with. Returns whether it jumped.
+export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: { x: number, z: number }): boolean {
+  const st = entity.bedrock
+  const move = st.input!.move
+  const requested = tick.requested
+  if (!entity.autoJump || !tick.startedOnGround || tick.sneaking || tick.flying || entity.jumpTicks) return false
+  if (entity.isInWater || entity.isInLava || st.climbable || (move.x === 0 && move.z === 0)) return false
+  if (requested.x === 0 && requested.z === 0) return false
+  const aabb = st.aabb!
+  const feet = aabb.minY
+  const reachX = start.x + Math.sign(requested.x) * AUTO_JUMP_EPSILON
+  const reachZ = start.z + Math.sign(requested.z) * AUTO_JUMP_EPSILON
+  const moved = new Box(aabb.minX + reachX, feet + AUTO_JUMP_EPSILON, aabb.minZ + reachZ, aabb.maxX + reachX, aabb.maxY, aabb.maxZ + reachZ)
+  const cellTop = Math.floor(feet + AUTO_JUMP_EPSILON) + 1
+  let top = -Infinity
+  for (const box of collisionBoxes(ctx.world, moved)) {
+    if (!intersects(box, moved) || box.maxY <= feet + AUTO_JUMP_EPSILON) continue
+    top = Math.max(top, box.maxY)
+  }
+  if (top < cellTop - AUTO_JUMP_EPSILON || top - feet > AUTO_JUMP_REACH) return false
+  const raised = moved.clone().offset(0, top - feet, 0)
+  if (collisionBoxes(ctx.world, raised).some(box => intersects(box, raised))) return false
+  st.input!.jumping = true
+  jumpFromGround(ctx, entity, tick)
+  return true
+}
+
+function intersects (a: BoxLike, b: BoxLike): boolean {
+  return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY && a.minZ < b.maxZ && a.maxZ > b.minZ
 }

@@ -18,7 +18,7 @@ import { requestMove, settleCollisions, slowDown, sweepMove } from './move.ts'
 import type { TickState } from './state.ts'
 import { spinAttack } from './spin.ts'
 import { takePose } from './take-pose.ts'
-import { flightControls, glideTick, isGliding, jump, travel, useFirework } from './travel.ts'
+import { autoJump, flightControls, glideTick, isGliding, jump, travel, useFirework } from './travel.ts'
 import { seatPosition, simulateBoat } from './vehicle.ts'
 
 // The fall distance after the move, with the water sensed on the moved box.
@@ -144,6 +144,8 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
     tickMovementEffects(entity)
     return entity
   }
+  // (the velocity the tick starts its travel with: auto jump looks ahead by it)
+  const startVelocity = { x: entity.vel.x, z: entity.vel.z }
   if (!travelPhase(ctx, entity, tick)) {
     tickMovementEffects(entity)
     return entity
@@ -151,6 +153,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
 
   slowDown(ctx, entity, tick)
   requestMove(ctx, entity, tick)
+  if (autoJump(ctx, entity, tick, startVelocity)) requestMove(ctx, entity, tick)
   sweepMove(ctx, entity, tick)
   settleCollisions(ctx, entity, tick)
   trackFall(ctx, entity, tick)
