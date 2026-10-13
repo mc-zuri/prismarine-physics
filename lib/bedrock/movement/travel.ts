@@ -75,12 +75,18 @@ export function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: bool
 // effects itself, so the attribute keeps the base, boosted or not: the server's value carries the boost when it is
 // clearly above the base with the player's effects. With `sprintStartedSince` (the player started sprinting after the
 // tick the packet is stamped for) a player still sprinting keeps its boost: the start re-applies it over the packet.
-export function setMovementAttribute (entity: Player, settings: Settings, attribute: { base: number, current?: number, sprintStartedSince?: boolean }): void {
+// With `inferBase` (a packet without modifiers) an unboosted server value sets the base too: the base moves by what
+// the server's value differs from the base's with the effects.
+export function setMovementAttribute (entity: Player, settings: Settings, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void {
   const st = entity.bedrock || (entity.bedrock = {})
-  const base = f(attribute.base)
+  let base = f(attribute.base)
   const server = typeof attribute.current === 'number' ? f(attribute.current) : base
-  const affected = movementSpeed(base, entity.speed! | 0, entity.slowness! | 0)
+  let affected = movementSpeed(base, entity.speed! | 0, entity.slowness! | 0)
   const serverBoost = server > affected * HALF_SPRINT_BOOST
+  if (attribute.inferBase && !serverBoost && server !== affected) {
+    base = f(base + f(server - affected))
+    affected = movementSpeed(base, entity.speed! | 0, entity.slowness! | 0)
+  }
   const boost = serverBoost || (!!attribute.sprintStartedSince && !!st.sprinting)
   const current = boost ? (serverBoost && affected === base ? server : f(base * SPRINT_BOOST)) : base
   entity.attributes = { ...(entity.attributes || {}), [settings.movementSpeedAttribute]: { base, current } }

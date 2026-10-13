@@ -86,7 +86,9 @@ describe('bedrock network/session', () => {
     // an addition to the bounds (operand 0 or 1) is not the value
     assert.strictEqual(movementAttribute(packet([{ operation: 0, operand: 1, amount: 5 }, { operation: 0, operand: 2, amount: -0.05 }]))!.walk, f(f(0.1) + f(-0.05)))
     assert.strictEqual(movementAttribute(packet([]))!.walk, f(0.1))
-    assert.strictEqual(movementAttribute({ tick: 1n, attributes: [{ name: 'minecraft:movement', default: 0.1, current: 0.1 }] })!.walk, f(0.1))
+    assert.strictEqual(movementAttribute(packet([]))!.inferBase, undefined)
+    // a protocol without modifiers (before 1.19.20): the base is read from the value
+    assert.deepStrictEqual(movementAttribute({ tick: 1n, attributes: [{ name: 'minecraft:movement', default: 0.1, current: 0.09 }] }), { tick: 1, walk: f(0.1), current: f(0.09), inferBase: true })
     assert.strictEqual(movementAttribute({ tick: 1n }), null)
   })
 

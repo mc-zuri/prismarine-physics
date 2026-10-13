@@ -82,7 +82,7 @@ export function defaultSettings (): Settings {
 export interface BedrockPhysics extends Settings {
   simulatePlayer (entity: Player, world: World): Player
   playerAuthInput (entity: Player): Record<string, unknown>
-  setMovementAttribute (entity: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean }): void
+  setMovementAttribute (entity: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void
   handleTeleport (entity: Player, teleport: Teleport): void
   applyCorrection (entity: Player, correction: MoveCorrection): void
   applyMotion (entity: Player, motion: Vec3Like): void

@@ -69,6 +69,21 @@ describe('bedrock movement/travel', () => {
       assert.deepStrictEqual([sprinting.attributes![KEY]!.current, sprinting.bedrock!.sprintBoost], [f(f(0.1) * f(1.3)), true])
     })
 
+    it('moves the base by an unboosted server value without modifiers (before 1.19.20), past the effects', () => {
+      const frozen = player()
+      setMovementAttribute(frozen, S, { base: 0.1, current: f(0.0992857), inferBase: true })
+      assert.deepStrictEqual([frozen.attributes![KEY]!.base, frozen.attributes![KEY]!.current, frozen.bedrock!.sprintBoost], [f(0.0992857), f(0.0992857), false])
+      const slowed = player(undefined, { slowness: 1 })
+      setMovementAttribute(slowed, S, { base: 0.1, current: f(f(0.85) * f(0.1)), inferBase: true })
+      assert.strictEqual(slowed.attributes![KEY]!.base, f(0.1), 'the effect is not the base')
+      const sprinting = player()
+      setMovementAttribute(sprinting, S, { base: 0.1, current: f(f(0.1) * f(1.3)), inferBase: true })
+      assert.deepStrictEqual([sprinting.attributes![KEY]!.base, sprinting.bedrock!.sprintBoost], [f(0.1), true])
+      const modern = player()
+      setMovementAttribute(modern, S, { base: 0.1, current: f(0.0992857) })
+      assert.strictEqual(modern.attributes![KEY]!.base, f(0.1), 'with modifiers the base is theirs')
+    })
+
     it('keeps the boost of a sprint started after the packet\'s tick, and only while sprinting', () => {
       const sprinting = player(undefined, { bedrock: { sprinting: true } })
       setMovementAttribute(sprinting, S, { base: 0.1, current: 0.1, sprintStartedSince: true })

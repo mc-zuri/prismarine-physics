@@ -31,7 +31,7 @@ export interface SessionPhysics {
   handleTeleport (state: Player, teleport: Teleport): void
   applyCorrection (state: Player, correction: MoveCorrection): void
   applyMotion (state: Player, motion: { x: number, y: number, z: number }): void
-  setMovementAttribute (state: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean }): void
+  setMovementAttribute (state: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void
   setActorFlags (state: Player, flags: ActorFlags): void
 }
 
@@ -52,7 +52,7 @@ export interface TickFrame extends Frame {
 // A movement correction with the tick it is stamped for.
 export interface StampedCorrection extends MoveCorrection { tick: number, dx: number, dy: number, dz: number }
 // A movement attribute with its tick: the value without the sprint boost, and the current one.
-export interface StampedAttribute { tick: number, walk: number, current: number }
+export interface StampedAttribute { tick: number, walk: number, current: number, inferBase?: boolean }
 // Restated actor flags with their tick.
 export type StampedFlags = ActorFlags & { tick: number }
 // The effect levels the engine reads, by the effect's id on the wire.
@@ -287,7 +287,7 @@ export class BedrockSession {
   // re-simulates with it. It does not re-simulate itself; a sprint the player started after its tick keeps the boost.
   movementAttribute (state: Player, attribute: StampedAttribute): void {
     const sprintStartedSince = [...this.rewind.snapshots].some(([tick, frame]) => tick > attribute.tick && !!frame.bedrock?.actions?.has('startSprinting'))
-    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, sprintStartedSince })
+    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, sprintStartedSince, inferBase: !!attribute.inferBase })
     const key = this.physics.movementSpeedAttribute
     const walk = state.attributes![key]
     for (const [tick, frame] of this.rewind.snapshots) {
@@ -406,7 +406,8 @@ export class BedrockSession {
 }
 
 // The movement attribute of an update_attributes packet: `walk` the value without the sprint boost (the default plus
-// the additive modifiers, e.g. the powder snow freeze), `current` the server's value.
+// the additive modifiers, e.g. the powder snow freeze), `current` the server's value. A protocol without modifiers
+// (before 1.19.20) carries the additive part in `current` only (`inferBase`).
 export function movementAttribute (params: Record<string, any>): StampedAttribute | null {
   const entry = (params.attributes || []).find((a: { name: string }) => a.name === 'minecraft:movement')
   if (!entry) return null
@@ -416,7 +417,7 @@ export function movementAttribute (params: Record<string, any>): StampedAttribut
     // an addition to the value (operand 2; a protocol without operands has only those), not to the bounds
     if (operation === 0 && (modifier.operand === undefined || modifier.operand === 2)) additive = f(additive + f(modifier.amount))
   }
-  return { tick: Number(params.tick), walk: f(f(entry.default) + additive), current: f(entry.current) }
+  return { tick: Number(params.tick), walk: f(f(entry.default) + additive), current: f(entry.current), ...(entry.modifiers ? {} : { inferBase: true }) }
 }
 
 const FLAGS_WORD = ['sneaking', 'sprinting', 'gliding', 'swimming', 'spinning'] as const

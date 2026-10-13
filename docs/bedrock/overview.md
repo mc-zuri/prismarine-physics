@@ -128,6 +128,8 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
 - auto jump (the client option, `autoJump` on the player): before 1.19.70 a move in water or lava swims up as a held
   jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one
   reaching to the top of the feet's cell;
-- north_jump is set with the jump key held out of liquids before 1.21.0.
+- north_jump is set with the jump key held out of liquids before 1.21.0;
+- update_attributes carries no modifiers before 1.19.20: an unboosted movement value (the powder-snow freeze) sets
+  the walking speed itself.
 
 What the engine does not model yet is listed in [Coverage](coverage.md).
