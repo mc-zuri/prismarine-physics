@@ -333,5 +333,7 @@ export interface Ctx {
   airSprintAcceleration?: number | undefined
   // before 1.20.60: the air acceleration follows the sprint of the tick before
   airSprintLags?: boolean | undefined
+  // before 1.20.70: a sweet berry bush that has not grown does not slow
+  youngBushesIdle?: boolean | undefined
   world: World
 }

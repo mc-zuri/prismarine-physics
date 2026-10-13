@@ -2,7 +2,7 @@
 // velocity is dropped after the move.
 import type { BoxLike } from '../math/box.ts'
 import { f, VELOCITY_EPSILON } from '../math/float.ts'
-import type { SlowdownBlock, Vec3Like, World } from '../types.ts'
+import type { Block, SlowdownBlock, Vec3Like, World } from '../types.ts'
 import { blockAt, blockName, someCell } from './blocks.ts'
 
 // The move multiplier of each slowdown block, per axis.
@@ -21,12 +21,20 @@ function slowdownKind (name: string): SlowdownBlock | null {
   return null
 }
 
-// The slowdown blocks the box, shrunk by 0.001, overlaps.
-export function slowdownBlocksIn (world: World, aabb: BoxLike): Set<SlowdownBlock> {
+// The growth of a sweet berry bush (0 where the world does not carry it).
+function growthOf (block: Block | null | undefined): number {
+  const properties = block && (typeof block.getProperties === 'function' ? block.getProperties() : block._properties)
+  return Number((properties && properties.growth) || 0)
+}
+
+// The slowdown blocks the box, shrunk by 0.001, overlaps. `youngBushesIdle`: a sweet berry bush that has not grown
+// (growth 0) does not slow (before 1.20.70).
+export function slowdownBlocksIn (world: World, aabb: BoxLike, youngBushesIdle = false): Set<SlowdownBlock> {
   const found = new Set<SlowdownBlock>()
   someCell(aabb, 0.001, (x, y, z) => {
-    const kind = slowdownKind(blockName(blockAt(world, x, y, z)))
-    if (kind) found.add(kind)
+    const block = blockAt(world, x, y, z)
+    const kind = slowdownKind(blockName(block))
+    if (kind && !(youngBushesIdle && kind === 'sweet_berry_bush' && growthOf(block) === 0)) found.add(kind)
     return false
   })
   return found

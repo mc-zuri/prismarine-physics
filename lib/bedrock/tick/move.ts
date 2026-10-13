@@ -39,7 +39,7 @@ export function clampMoveLength (speed: Vec3Like): Vec3Like {
 // scale this tick's move (cobweb less with the Weaving effect).
 export function slowDown (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
-  tick.slowdowns = st.pendingSlowdowns || slowdownBlocksIn(ctx.world, st.aabb!)
+  tick.slowdowns = st.pendingSlowdowns || slowdownBlocksIn(ctx.world, st.aabb!, ctx.youngBushesIdle)
   const slowed = applySlowdown(entity.vel, slowdownMultiplier(tick.slowdowns, entity.weaving! > 0))
   if (slowed) entity.vel.set(slowed.x, slowed.y, slowed.z)
   tick.slowed = !!slowed

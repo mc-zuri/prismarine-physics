@@ -29,7 +29,7 @@ function trackFall (ctx: Ctx, entity: Simulated, tick: TickState): void {
     inWater: senseLiquids(ctx.world, st.aabb!).isInWater,
     climbing: !!st.climbable,
     flying: tick.flying,
-    slowed: slowdownBlocksIn(ctx.world, st.aabb!).size > 0,
+    slowed: slowdownBlocksIn(ctx.world, st.aabb!, ctx.youngBushesIdle).size > 0,
     movedY: tick.applied.y
   })
 }
@@ -161,7 +161,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   insideBlocks(ctx, entity)
   moveTowardsClosestSpace(ctx, entity, tick)
 
-  entity.bedrock.pendingSlowdowns = entity.gameMode === 'spectator' ? new Set() : slowdownBlocksIn(ctx.world, entity.bedrock.aabb!)
+  entity.bedrock.pendingSlowdowns = entity.gameMode === 'spectator' ? new Set() : slowdownBlocksIn(ctx.world, entity.bedrock.aabb!, ctx.youngBushesIdle)
   endInput(entity)
   standOnSticky(ctx, entity, tick)
   tickMovementEffects(entity)
