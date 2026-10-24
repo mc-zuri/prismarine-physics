@@ -57,6 +57,6 @@ describe('the package entry point', () => {
       'console.log(JSON.stringify({ before, session, after: loaded(), keys: Object.keys(physics) }))'
     ].join('\n')
     const out = JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }))
-    assert.deepStrictEqual(out, { before: false, session: 'function', after: true, keys: ['Physics', 'PlayerState', 'BedrockRewind', 'BedrockSession'] })
+    assert.deepStrictEqual(out, { before: false, session: 'function', after: true, keys: ['Physics', 'PlayerState', 'BedrockRewind', 'BedrockSession', 'PredictedMovement'] })
   })
 })

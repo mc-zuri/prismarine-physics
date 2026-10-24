@@ -26,6 +26,9 @@ export function tableSin (index: number, table: Float32Array = TABLE): number {
 export function tableSinDeg (deg: number, table?: Float32Array): number { return tableSin(f(deg * DEGREES_TO_INDEX) | 0, table) }
 // Table cosine of an angle in degrees.
 export function tableCosDeg (deg: number, table?: Float32Array): number { return tableSin((f(deg * DEGREES_TO_INDEX) | 0) + QUARTER_TURN, table) }
+// Table cosine of an angle in degrees with the quarter turn added before the truncation, as the radians cosine does: the
+// radians routine on an angle whose two scale factors (to radians, to an index) a fast-math build folded into one.
+export function tableCosFoldedDeg (deg: number, table?: Float32Array): number { return tableSin(f(f(deg * DEGREES_TO_INDEX) + QUARTER_TURN) | 0, table) }
 
 // Table sine / cosine of an angle in radians. The cosine adds the quarter turn to the scaled float before the
 // truncation, which is toward zero, so adding it after would differ for negative angles.

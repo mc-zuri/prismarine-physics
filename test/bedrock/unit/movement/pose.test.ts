@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import {
-  applyPoseActions, contractPoseBox, HORIZONTAL_POSE_HEIGHT, poseChanged, poseHeightOf, poseIntent, raisePoseActions,
-  SNEAK_HEIGHT, stepSwimAmount, swimAction, updatePoseClearance, type PoseFacts, type SwimFacts
+  applyPoseActions, contractPoseBox, eyeOffsetTarget, HORIZONTAL_POSE_HEIGHT, poseChanged, poseHeightOf, poseIntent, raisePoseActions,
+  SNEAK_HEIGHT, stepEyeOffset, stepSwimAmount, swimAction, updatePoseClearance, type PoseFacts, type SwimFacts
 } from '../../../../lib/bedrock/movement/pose.ts'
 import type { BoxLike } from '../../../../lib/bedrock/math/box.ts'
 import type { BedrockState } from '../../../../lib/bedrock/types.ts'
@@ -12,6 +12,17 @@ const open = () => ({ stand: true, sneak: true, crawl: true })
 const ceiling = (y: number) => (box: BoxLike): BoxLike[] => [{ minX: 0, minY: y, minZ: 0, maxX: 1, maxY: y + 1, maxZ: 1 }].filter(c => c.minY < box.maxY)
 
 describe('bedrock movement/pose', () => {
+  it('eases the eye offset half way a tick toward the pose target: 1.22 lying, 0.35 sneaking, none standing', () => {
+    const lying = eyeOffsetTarget(true, false)
+    assert.strictEqual(lying, f(f(1.62001) - f(0.40000001)))
+    assert.strictEqual(eyeOffsetTarget(false, true), f(f(1.62001) - f(f(1.62001) - f(0.35))))
+    assert.strictEqual(eyeOffsetTarget(false, false), 0)
+    const first = stepEyeOffset(0, lying)
+    assert.strictEqual(first, f(lying * 0.5))
+    assert.strictEqual(stepEyeOffset(first, lying), f(f(f(lying - first) * 0.5) + first))
+    assert.strictEqual(stepEyeOffset(first, 0), f(first * 0.5))
+  })
+
   it('sizes the box for the pose', () => {
     assert.strictEqual(poseHeightOf(false, false), 1.8)
     assert.strictEqual(poseHeightOf(true, false), SNEAK_HEIGHT)

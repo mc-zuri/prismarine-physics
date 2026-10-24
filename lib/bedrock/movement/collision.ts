@@ -16,8 +16,9 @@ export const FULL_DEPENETRATION: Readonly<Vec3Like> = { x: 1, y: 1, z: 1 }
 
 // What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes
 // it was made against.
-// What a move reports: the clip depths summed, the collision boxes it met, and how far a step raised it.
-export interface SweepReport { totalClip: number, shapes?: Box[], stepUp?: number }
+// What a move reports: the clip depths summed, the collision boxes it met, how far a step raised it, and the box the
+// client's step left.
+export interface SweepReport { totalClip: number, shapes?: Box[], stepUp?: number, steppedBox?: Box }
 
 type Axis3 = [number, number, number]
 // An axis index: x, y or z.
@@ -91,12 +92,16 @@ export function clipAxis (shape: BoxLike, box: BoxLike, motion: Axis3): Clip {
 // Sweeps `box` (moved in place) by the requested movement through `shapes`, walked backwards once per axis; returns
 // the movement applied. `limit` is the depenetration limit per axis; `report` receives the summed clip depths.
 export function sweep (box: BoxLike, mx: number, my: number, mz: number, shapes: readonly BoxLike[], limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3 {
+  return sweepSteps(box, [[0, my, 0], [mx, 0, 0], [0, 0, mz]], shapes, limit, report)
+}
+
+// Sweeps `box` (moved in place) by each of the motions in turn through `shapes`; returns the movement applied.
+export function sweepSteps (box: BoxLike, steps: ReadonlyArray<readonly [number, number, number]>, shapes: readonly BoxLike[], limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3 {
   const limits: Axis3 = [limit.x, limit.y, limit.z]
   let totalClip = 0
   const moved: Axis3 = [0, 0, 0]
-  const steps: Axis3[] = [[0, my, 0], [mx, 0, 0], [0, 0, mz]]
   for (const requested of steps) {
-    let motion = requested
+    let motion: Axis3 = [requested[0], requested[1], requested[2]]
     for (let i = shapes.length - 1; i >= 0; i--) {
       const clip = clipAxis(shapes[i]!, box, motion)
       motion = limits[clip.axis] < clip.depth ? clip.unpushed : clip.pushed
@@ -116,9 +121,12 @@ export function sweep (box: BoxLike, mx: number, my: number, mz: number, shapes:
   return new Vec3(moved[0], moved[1], moved[2])
 }
 
-// Sweeps `box` (moved in place) against the blocks around the path; returns the movement applied.
+// Sweeps `box` (moved in place) against the blocks around the path; returns the movement applied. The path is the box
+// expanded by the movement in float32, as the client's: a movement too small to move a face in float32 does not reach
+// a shape that face touches.
 export function collide (world: World, box: Box, mx: number, my: number, mz: number, mover?: Mover, limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3 {
-  const shapes = collisionBoxes(world, box.clone().extend(mx, my, mz), mover)
+  const path = box.clone().extend(mx, my, mz)
+  const shapes = collisionBoxes(world, new Box(f(path.minX), f(path.minY), f(path.minZ), f(path.maxX), f(path.maxY), f(path.maxZ)), mover)
   if (report) report.shapes = shapes
   return sweep(box, mx, my, mz, shapes, limit, report)
 }

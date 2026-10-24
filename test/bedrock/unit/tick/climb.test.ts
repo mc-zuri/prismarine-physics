@@ -37,7 +37,7 @@ describe('bedrock tick/climb', () => {
   })
 
   it('holds a sneaker on a ladder, and climbs on jump', () => {
-    const sneak = start(LADDER, player(undefined, { vel: new Vec3(0, -0.1, 0) }), true)
+    const sneak = start(LADDER, player(undefined, { vel: new Vec3(0, -0.1, 0), control: { sneak: true } }), true)
     climbBeforeMove(sneak.c, sneak.entity, sneak.tick)
     assert.strictEqual(sneak.entity.vel.y, 0)
     const jump = start(LADDER, player(undefined, { control: { jump: true } }))
@@ -49,9 +49,13 @@ describe('bedrock tick/climb', () => {
   })
 
   it('descends scaffolding on the sneak key, and climbs it on jump unless leaving sideways', () => {
-    const down = start(SCAFFOLD, player([0.5, 0.2, 0.5], { control: { sneak: true } }))
+    const down = start(SCAFFOLD, player([0.5, 0.2, 0.5], { control: { sneak: true }, bedrock: { overDescendableBlock: true, inScaffolding: true } }))
     climbBeforeMove(down.c, down.entity, down.tick)
-    assert.deepStrictEqual([down.entity.bedrock.scaffoldDescend, down.entity.vel.y], [true, f(-0.15)])
+    assert.deepStrictEqual([down.entity.bedrock.descendThroughBlock, down.entity.bedrock.scaffoldDescend, down.entity.vel.y], [true, true, f(-0.15)])
+    // the sneak key descends only over a block the player can climb by jumping (the flags the last move sensed)
+    const landing = start(SCAFFOLD, player([0.5, 0.2, 0.5], { control: { sneak: true }, vel: new Vec3(0, -0.5, 0) }))
+    climbBeforeMove(landing.c, landing.entity, landing.tick)
+    assert.deepStrictEqual([landing.entity.bedrock.descendThroughBlock, landing.entity.vel.y], [false, -0.5])
     const up = start(SCAFFOLD, player([0.5, 0.2, 0.5], { control: { jump: true } }))
     climbBeforeMove(up.c, up.entity, up.tick)
     assert.strictEqual(up.entity.vel.y, f(0.15))
@@ -61,6 +65,16 @@ describe('bedrock tick/climb', () => {
     const falling = start(SCAFFOLD, player([0.5, 0.2, 0.5], { vel: new Vec3(0, -0.5, 0) }))
     climbBeforeMove(falling.c, falling.entity, falling.tick)
     assert.strictEqual(falling.entity.vel.y, -0.5, 'scaffolding does not clamp a fall')
+  })
+
+  it('neither clamps, holds nor climbs on a push in water: ground and air travel rules only', () => {
+    const fall = start(LADDER, player(undefined, { vel: new Vec3(0, -0.5, 0), control: { sneak: true } }), true)
+    fall.entity.isInWater = true
+    climbBeforeMove(fall.c, fall.entity, fall.tick)
+    assert.strictEqual(fall.entity.vel.y, -0.5)
+    const push = start(LADDER, player(undefined, { isCollidedHorizontally: true }))
+    push.entity.isInWater = true
+    assert.strictEqual(climbOnPush(push.c, push.entity), false)
   })
 
   it('climbs on pushing into a wall on a ladder, not on scaffolding or without a push', () => {

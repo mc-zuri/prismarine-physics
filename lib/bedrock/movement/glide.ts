@@ -10,8 +10,9 @@ const GRAVITY = f(-0.079999998)
 const SLOW_FALLING_GRAVITY = f(-0.0099999998)
 
 // One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the
-// build's sine table.
-export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array): void {
+// build's sine table. `fastMath`: the fast-math builds before 1.26.20 (the 1.21.132 recordings) divide by the
+// horizontal length as a product with its reciprocal, and take the lift's pull as lift x (0.75 x gravity) - gravity.
+export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array, fastMath = false): void {
   let dx = vel.x
   let dy = vel.y
   let dz = vel.z
@@ -23,26 +24,29 @@ export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFall
   const cosPitch = tableCosRad(radPitch, table)
   const lift = f(f(Math.min(f(1.0), f(len / f(0.40000001))) * cosPitch) * cosPitch)
   const gravity = slowFalling ? SLOW_FALLING_GRAVITY : GRAVITY
-  dy = f(dy - f(f(f(f(0.75) * lift) + f(-1.0)) * gravity))
+  dy = fastMath ? f(dy - f(f(lift * f(f(0.75) * gravity)) - gravity)) : f(dy - f(f(f(f(0.75) * lift) + f(-1.0)) * gravity))
+  // (a value over the horizontal length)
+  const inverseXZ = f(1 / lenXZ)
+  const overXZ = (value: number): number => (fastMath ? f(value * inverseXZ) : f(value / lenXZ))
   // fall speed traded for forward speed, only while descending
   if (horizontalSquared > 0 && dy < 0) {
     const traded = f(lift * f(f(-0.1) * dy))
-    dx = f(f(f(look.x * traded) / lenXZ) + dx)
-    dz = f(f(f(look.z * traded) / lenXZ) + dz)
+    dx = f(overXZ(f(look.x * traded)) + dx)
+    dz = f(overXZ(f(look.z * traded)) + dz)
     dy = f(dy + traded)
   }
   // nose-down dive: `dive` is negative for a negative pitch, so the add on y costs height
   if (radPitch < 0) {
     const dive = f(f(tableSinRad(radPitch, table) * entrySpeedXZ) * f(-0.039999999))
-    dx = f(dx - f(f(look.x * dive) / lenXZ))
-    dz = f(dz - f(f(dive * look.z) / lenXZ))
+    dx = f(dx - overXZ(f(look.x * dive)))
+    dz = f(dz - overXZ(f(dive * look.z)))
     dy = f(f(f(3.2) * dive) + dy)
   }
   // steering toward the entry speed along the look direction
   if (horizontalSquared > 0) {
     const priorZ = dz
-    dx = f(f(f(f(f(look.x / lenXZ) * entrySpeedXZ) - dx) * f(0.1)) + dx)
-    dz = f(f(f(f(f(look.z / lenXZ) * entrySpeedXZ) - priorZ) * f(0.1)) + priorZ)
+    dx = f(f(f(f(overXZ(look.x) * entrySpeedXZ) - dx) * f(0.1)) + dx)
+    dz = f(f(f(f(overXZ(look.z) * entrySpeedXZ) - priorZ) * f(0.1)) + priorZ)
   }
   if (fireworkBoost) {
     const boostZ = f(f(f(f(look.z * f(1.5)) - dz) * f(0.5)) + f(look.z * f(0.1)))

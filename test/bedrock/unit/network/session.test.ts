@@ -99,12 +99,15 @@ describe('bedrock network/session', () => {
     assert.strictEqual(flagValue(['sneaking'], 'swimming'), false)
     assert.strictEqual(flagValue(12n, 'sneaking'), undefined)
     assert.deepStrictEqual(restatedFlags({ tick: 1n, metadata: [{ key: 'flags', value: 5n }] }), null)
-    assert.deepStrictEqual(restatedFlags({ tick: 2n, metadata: [{ key: 'flags_extended', value: ['push_towards_closest_space'] }] }), { tick: 2, crawling: false, pushTowardsClosestSpace: true })
+    assert.deepStrictEqual(restatedFlags({ tick: 2n, metadata: [{ key: 'flags_extended', value: ['push_towards_closest_space'] }] }), { tick: 2, crawling: false, pushTowardsClosestSpace: true, inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: false })
     // a word with its raw value is read by bit (push 45, crawling 50), whatever its names say
     const pushWord = { _value: String(BigInt.asIntN(64, (1n << 63n) | (1n << 45n))), push_towards_closest_space: false, scenting: true }
-    assert.deepStrictEqual(restatedFlags({ tick: 3n, metadata: [{ key: 'flags_extended', value: pushWord }] }), { tick: 3, crawling: false, pushTowardsClosestSpace: true })
-    assert.deepStrictEqual(restatedFlags({ tick: 4n, metadata: [{ key: 'flags_extended', value: 1n << 50n }] }), { tick: 4, crawling: true, pushTowardsClosestSpace: false })
-    assert.deepStrictEqual(restatedFlags({ tick: 5n, metadata: [{ key: 'flags_extended', value: { _value: 0 } }] }), { tick: 5, crawling: false, pushTowardsClosestSpace: false })
+    assert.deepStrictEqual(restatedFlags({ tick: 3n, metadata: [{ key: 'flags_extended', value: pushWord }] }), { tick: 3, crawling: false, pushTowardsClosestSpace: true, inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: false })
+    assert.deepStrictEqual(restatedFlags({ tick: 4n, metadata: [{ key: 'flags_extended', value: 1n << 50n }] }), { tick: 4, crawling: true, pushTowardsClosestSpace: false, inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: false })
+    assert.deepStrictEqual(restatedFlags({ tick: 5n, metadata: [{ key: 'flags_extended', value: { _value: 0 } }] }), { tick: 5, crawling: false, pushTowardsClosestSpace: false, inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: false })
+    // the scaffolding and powder snow flags by bit: in scaffolding 69, over scaffolding 70, in an ascendable block 99, over
+    // a descendable one 100
+    assert.deepStrictEqual(restatedFlags({ tick: 6n, metadata: [{ key: 'flags_extended', value: (1n << 5n) | (1n << 36n) }] }), { tick: 6, crawling: false, pushTowardsClosestSpace: false, inScaffolding: true, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: true })
     assert.deepStrictEqual(restatedFlags({ tick: 1n }), null)
   })
 
@@ -178,7 +181,8 @@ describe('bedrock network/session', () => {
     assert.deepStrictEqual(Object.keys(s.rewind.snapshots.get(3)!.attributes!), ['other', 'minecraft:movement'])
   })
 
-  it('keeps the sprint boost when the player started sprinting after the attribute\'s tick', () => {
+  it('drops the sprint boost the attribute does not carry, even for a sprint started after its tick', () => {
+    // (the client's update replaces the modifiers with the packet's: the sprint's own is not added again)
     const at = (startTick: number) => {
       const s = session()
       const p = player(undefined, { bedrock: { sprinting: true } })
@@ -187,7 +191,7 @@ describe('bedrock network/session', () => {
       s.movementAttribute(p, { tick: 2, walk: 0.1, current: 0.1 })
       return p.bedrock!.sprintBoost
     }
-    assert.strictEqual(at(3), true, 'started after the tick')
+    assert.strictEqual(at(3), false, 'started after the tick')
     assert.strictEqual(at(2), false, 'started on the tick itself')
   })
 

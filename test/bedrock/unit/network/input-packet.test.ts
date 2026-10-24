@@ -44,6 +44,12 @@ describe('bedrock network/input-packet', () => {
     assert.strictEqual((buildPlayerAuthInput(p, 1).position as { y: number }).y, f(2 + 1))
   })
 
+  it('reports the persistent sneak of a gamepad among the flags', () => {
+    const input = cook({ raw: { persistSneak: true } }, undefined, {})
+    const p = player([0, 0, 0], { bedrock: { keys: input.keys, input } })
+    assert.ok((buildPlayerAuthInput(p).input_data as string[]).includes('persist_sneak'))
+  })
+
   it('reports the feet plus the eyes without a box state, and a step\'s reported height', () => {
     const bare = player([0, 2, 0])
     delete bare.bedrock

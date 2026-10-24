@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import { beginTick } from '../../../../lib/bedrock/tick/begin.ts'
 import { decideSprint, readInput } from '../../../../lib/bedrock/tick/intent.ts'
-import { flightControls, glideTick, isGliding, jump, jumpFromGround, swimSteering, travel, travelSpeed } from '../../../../lib/bedrock/tick/travel.ts'
+import { autoJumpInWater, flightControls, glideTick, isGliding, jump, jumpFromGround, swimSteering, travel, travelSpeed } from '../../../../lib/bedrock/tick/travel.ts'
 import type { Player, World } from '../../../../lib/bedrock/types.ts'
 import { ctx, FLAT, player, worldOf } from '../helpers.ts'
 
@@ -50,6 +50,38 @@ describe('bedrock tick/travel', () => {
     const down = start(FLAT, player(undefined, { control: { sneak: true } }))
     flightControls(down.c, down.entity)
     assert.strictEqual(down.entity.vel.y, f(-0.22))
+  })
+
+  describe('auto jump in water (from 1.21.0)', () => {
+    // water at the feet, a block one high ahead (+z)
+    const pool = worldOf({ '0,0,0': 'water', '0,1,0': 'water', '0,0,1': 'stone' }, 0)
+    const swimmer = (fields = {}) => player([0.5, 0, 0.5], { autoJump: true, onGround: false, vel: new Vec3(0, 0, 0.1), control: { forward: true }, ...fields })
+
+    it('jumps toward a step ahead, held on for as long as it goes on', () => {
+      const s = start(pool, swimmer())
+      autoJumpInWater(s.c, s.entity, s.tick, { x: 0, z: 1 })
+      assert.deepStrictEqual([s.entity.bedrock.autoJumpingInWater, s.entity.bedrock.autoJumpInWaterHold], [true, 20])
+      // the step behind it now, the jump goes on (the hold is not spent while it does)
+      const next = start(worldOf({ '0,0,0': 'water', '0,1,0': 'water' }, 0), swimmer({ bedrock: { ...s.entity.bedrock } }))
+      autoJumpInWater(next.c, next.entity, next.tick, { x: 0, z: 1 })
+      assert.deepStrictEqual([next.entity.bedrock.autoJumpingInWater, next.entity.bedrock.autoJumpInWaterHold], [true, 20])
+      // out of the water it stops, and the hold counts down
+      const dry = start(FLAT, swimmer({ bedrock: { ...next.entity.bedrock } }))
+      autoJumpInWater(dry.c, dry.entity, dry.tick, { x: 0, z: 1 })
+      assert.deepStrictEqual([dry.entity.bedrock.autoJumpingInWater, dry.entity.bedrock.autoJumpInWaterHold], [false, 19])
+    })
+
+    it('needs the up key (or a stick half forward), the option, and not swimming', () => {
+      const back = start(pool, swimmer({ control: { back: true } }))
+      autoJumpInWater(back.c, back.entity, back.tick, { x: 0, z: 1 })
+      assert.strictEqual(back.entity.bedrock.autoJumpingInWater, false)
+      const off = start(pool, swimmer({ autoJump: false }))
+      autoJumpInWater(off.c, off.entity, off.tick, { x: 0, z: 1 })
+      assert.strictEqual(off.entity.bedrock.autoJumpingInWater, false)
+      const swimming = start(pool, swimmer({ bedrock: { swimming: true } }))
+      autoJumpInWater(swimming.c, swimming.entity, swimming.tick, { x: 0, z: 1 })
+      assert.strictEqual(swimming.entity.bedrock.autoJumpingInWater, false)
+    })
   })
 
   describe('the jump', () => {

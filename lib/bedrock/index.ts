@@ -15,6 +15,7 @@ import { poseHeightOf } from './movement/pose.ts'
 import { setMovementAttribute } from './movement/travel.ts'
 import { applyCorrection, applyMotion, handleTeleport, setActorFlags, type ActorFlags, type MoveCorrection, type Teleport } from './network/corrections.ts'
 import { buildPlayerAuthInput } from './network/input-packet.ts'
+import { blockReplaced } from './tick/begin.ts'
 import { simulatePlayer } from './tick/index.ts'
 import { dismount } from './tick/vehicle.ts'
 import type { Ctx, Player, Settings, Vec3Like, World } from './types.ts'
@@ -22,6 +23,7 @@ import { senseLiquids, type LiquidSense } from './world/liquids.ts'
 
 export { BedrockSession } from './network/session.ts'
 export { BedrockRewind } from './network/rewind.ts'
+export { PredictedMovement } from './network/predicted-movement.ts'
 
 interface Registry { version?: { minecraftVersion?: string, majorVersion?: string } }
 
@@ -86,12 +88,21 @@ export interface BedrockPhysics extends Settings {
   handleTeleport (entity: Player, teleport: Teleport): void
   applyCorrection (entity: Player, correction: MoveCorrection): void
   applyMotion (entity: Player, motion: Vec3Like): void
+  // a block of the world replaced (its previous block's name): farmland or mud lifts a player standing in what took its
+  // place at the start of the next tick
+  blockReplaced (entity: Player, pos: Vec3Like, previousName: string): void
   setActorFlags (entity: Player, flags: ActorFlags): void
   senseLiquids (entity: Player, world: World): LiquidSense
   adjustPositionHeight (pos: Vec3Like): void
   // the rider leaves its vehicle (the dismount button, or the server taking it off: `byRider` false): placed at the
   // dismount spot
   dismount (entity: Player, world?: World, byRider?: boolean): void
+  // whether the client simulates a tamed, saddled horse its player steers (from 1.26.10; before, the server moves it):
+  // the caller's vehicle is then `predicted`
+  predictsHorses: boolean
+  // whether the client simulates a boat its player steers (from 1.26.10; before, the server moves it, and the input
+  // reports the rider): the caller's vehicle is then `predicted`
+  predictsBoats: boolean
 }
 
 // The box the coming tick senses liquids with: the kept box when current (resized to the pose height), else one built
@@ -137,26 +148,34 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const poseRecentresLate = versionAtLeast(registry, 1, 20, 10) && poseResizesHeight
   const sneakProbeUnshrunk = !versionAtLeast(registry, 1, 17, 30)
   const bubblesBeforeMove = !versionAtLeast(registry, 1, 19, 10)
+  const clientStep = versionAtLeast(registry, 1, 21, 130)
+  // (seen on 1.21.132, not on 1.26.20; 1.26.0 and 1.26.10 unrecorded)
+  const riptideYawByDegrees = !modernRules
+  // (seen on 1.21.132's elytra glides, exact against the division and unfolded pull of 1.26.20 and 1.26.51; the other
+  // fast-math builds, the paired-sine ones, unrecorded)
+  const glideFastMath = !modernRules
   // (1.19.10 to 1.19.30: an upward column pushes 0.3 a cell inside it to at most 0.4, and 0.03 at its surface)
   if (versionAtLeast(registry, 1, 19, 10) && !versionAtLeast(registry, 1, 19, 40)) {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
+  physics.predictsHorses = versionAtLeast(registry, 1, 26, 10)
+  physics.predictsBoats = versionAtLeast(registry, 1, 26, 10)
   // the input flags only older clients set
   const inputRules = { northJump: !versionAtLeast(registry, 1, 21, 0), table: trig.table }
   physics.playerAuthInput = (entity) => buildPlayerAuthInput(entity, physics.eyeHeight, inputRules)
   physics.setMovementAttribute = (entity, attribute) => setMovementAttribute(entity, physics, attribute)
   physics.handleTeleport = (entity, teleport) => handleTeleport(entity, teleport, physics.eyeHeight)
   physics.applyCorrection = (entity, correction) => applyCorrection(entity, correction, physics.eyeHeight)
-  // (before 1.20.40 a box height the server restates rebuilds the box around the position)
-  const heightRebuildsBox = !versionAtLeast(registry, 1, 20, 40)
+  // (a box height the server restates rebuilds the box around the position, from 1.20.10 only a height it has not)
   const sameHeightLeavesBox = versionAtLeast(registry, 1, 20, 10)
-  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, heightRebuildsBox ? physics.playerHalfWidth : undefined, sameHeightLeavesBox)
+  physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, physics.playerHalfWidth, sameHeightLeavesBox)
   physics.applyMotion = (entity, motion) => applyMotion(entity, motion)
+  physics.blockReplaced = (entity, pos, previousName) => blockReplaced(entity, pos, previousName)
   // the liquid state of the coming tick, for a caller deciding its inputs on it
   physics.senseLiquids = (entity, w) => senseLiquids(w, sensingBox(entity, physics))
   // drops the position onto the ground below it (up to one block)

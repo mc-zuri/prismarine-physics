@@ -1,6 +1,7 @@
 import assert from 'node:assert'
 import { glide } from '../../../../lib/bedrock/movement/glide.ts'
 import { directionFromRotation } from '../../../../lib/bedrock/math/rotation.ts'
+import { paired } from '../../../../lib/bedrock/math/crt.ts'
 
 const f = Math.fround
 
@@ -13,6 +14,22 @@ describe('bedrock movement/glide', () => {
     assert.ok(vel.y < 0 && vel.y > -0.02, `${vel.y}`)
     assert.ok(vel.z > 0, 'the fall is traded for forward speed')
     assert.ok(Math.abs(vel.x) < 1e-6, 'straight ahead')
+  })
+
+  it('glides the fast-math way before 1.26.20 (two 1.21.132 ticks)', () => {
+    const tick = (vel: { x: number, y: number, z: number }, pitch: number, fastMath: boolean) => {
+      const out = { ...vel }
+      glide(out, pitch, directionFromRotation(pitch, -0.0054931640625, paired.table), false, false, paired.table, fastMath)
+      return out
+    }
+    // the trade's and the steering's division by the horizontal length is a product with its reciprocal
+    const first = { x: 0, y: -0.585008978843689, z: 0 }
+    assert.deepStrictEqual(tick(first, 14.9967041015625, true), { x: 0.000004857114163314691, y: -0.5411574244499207, z: 0.05063096433877945 })
+    assert.strictEqual(tick(first, 14.9967041015625, false).z, 0.05063096806406975, 'the division rounds a step higher')
+    // the lift's pull is lift x (0.75 x gravity) - gravity
+    const later = { x: 0.00016109674470499158, y: -0.16735215485095978, z: 1.6792857646942139 }
+    assert.deepStrictEqual(tick(later, 1.0434417724609375, true), { x: 0.00016108682029880583, y: -0.16526801884174347, z: 1.6791821718215942 })
+    assert.strictEqual(tick(later, 1.0434417724609375, false).y, -0.16526800394058228, '(0.75 x lift - 1) x gravity rounds a step apart')
   })
 
   it('falls straight down, dragged, when looking straight down', () => {

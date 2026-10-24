@@ -20,6 +20,7 @@ The player is mineflayer's PlayerState shape (feet position, radian yaw/pitch, t
 - `function Physics (registry: Registry, world: World): BedrockPhysics` -- The physics of a Bedrock registry (prismarine-registry / minecraft-data) and world. The tunables are the object's own fields; the methods simulate a tick and apply the server's movement packets.
 - re-exports { BedrockSession }
 - re-exports { BedrockRewind }
+- re-exports { PredictedMovement }
 
 ### `types.ts`
 
@@ -85,15 +86,19 @@ The start of a tick: the state it begins from, the box in the pose the player is
 - `function startingPoseHeight (entity: Player, standHeight: number): number` -- The box height the tick starts with: the pose's kept height, else the pose the controls and flags say.
 - `function syncGlideFlag (entity: Simulated): void` -- The glide flag: the engine's own, unless the caller changed entity.elytraFlying since the engine last wrote it.
 - `function clientFlying (st: BedrockState, serverFlying: boolean): boolean` -- The flying ability as the client holds it: its own toggle (the double tap sets it at once), until the server's flag changes and restates it.
+- `function blockReplaced (entity: Player, pos: Vec3Like, previousName: string): void` -- A block replaced in the world: when it was farmland or mud (whose removal the client queues), the cell is looked at the start of the next tick.
+- `function liftOutOfReplacedBlocks (ctx: Ctx, entity: Player): void` -- The client's block collisions (BlockCollisions, BlockCollisionsAddActorSetPosRequestSystem): a player whose box overlaps the collision box of what took a queued cell's place (the union of its shapes) is moved up onto that box's top -- the first such cell only -- and its box is rebuilt at the new position.
+- `function stepInterpolation (entity: Player, eyeHeight: number): void` -- The interpolation of a server move (MovementInterpolatorSystem tickClient, then handleQueuedMovementInterpolation): while ticks are left the velocity is dropped and the eye moves a 1/ticks share of the way to the target (z, x, then y; the whole way on the last), and the box is rebuilt around the new position; a queued target then starts once the current one may be replaced, else it waits a tick (down to a step of 1).
 - `function beginTick (ctx: Ctx, entity: Player): { tick: TickState, entity: Simulated }` -- Begins a tick: float32 velocity, the jump cooldown, the box, the ground block and its friction, the flying ability and fly intent (the caller's own toggle when it tracks one, else the ability), and the liquids on the box -- with the flowing water's push.
 
 ### `tick/climb.ts`
 
 Climbing: ladders, vines and scaffolding before the move, pushing into a climbable after it, and climbing out of a liquid onto a block.
 
-- `function climbBeforeMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Before the move. On a ladder or vine the fall is clamped to the climb speed (and held when sneaking); on scaffolding sneaking descends at 0.15. A held jump climbs at the climb speed (0.2, scaffolding 0.15), unless it is leaving the scaffolding sideways.
-- `function climbOnPush (ctx: Ctx, entity: Simulated): boolean` -- After the move: a ladder or vine at the feet while pushing against a block climbs at the climb speed, and the tick then skips gravity and the vertical drag. Returns whether it climbed.
+- `function climbBeforeMove (ctx: Ctx, entity: Simulated, _tick: TickState): void` -- Before the move. The sneak key over a block the player can climb by jumping (scaffolding, powder snow in leather boots: the flags the last move sensed, or the server restated) descends through it at 0.15, without gravity in or over scaffolding. On a ladder, vine or powder snow the fall is clamped to the climb speed (and on a ladder or vine held while the sneak key is down, whatever the pose) -- on foot or in the air, not in water or lava. A held jump climbs at the climb speed (0.2, scaffolding 0.15), unless it is leaving the scaffolding sideways.
+- `function climbOnPush (ctx: Ctx, entity: Simulated): boolean` -- After the move: a ladder or vine at the feet while pushing against a block climbs at the climb speed, and the tick then skips gravity and the vertical drag -- on foot or in the air, not in water or lava. Returns whether it climbed.
 - `function climbOutOfLiquid (ctx: Ctx, entity: Simulated, preMoveY: number): void` -- Pushing against a block while in a liquid, with room for the box raised by 0.6 (plus the fall) and moved on by the velocity -- no liquid in it and no collision -- boosts the player up and out.
+- `function senseClimbers (ctx: Ctx, entity: Simulated): void` -- After the move, the scaffolding and powder snow flags the next tick reads, sensed on the moved box; any of them ends the fall, unless the block below is powder snow.
 
 ### `tick/dolphin.ts`
 
@@ -108,7 +113,8 @@ What the player wants this tick: the input, the sprint, and the pose (swimming, 
 
 - `function readInput (entity: Simulated, tick: TickState): void` -- Cooks the control state into the tick's input.
 - `function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): SprintRequest` -- The sprint decision, the sprint boost on the movement attribute, and the jumping flag the next tick's sprint decision reads. Starts the tick's action set.
-- `function poseRoom (ctx: Ctx, entity: Simulated): Room` -- The room the box has to stand, sneak and crawl.
+- `function decideRiderSprint (ctx: Ctx, entity: Simulated): void` -- A rider's sprint decision (SetRequestSprintTriggerSystem, IntentSprintTriggerSystem): allowed only from the controlling seat of a vehicle that can sprint, never limited by hunger; it starts and stops as on foot.
+- `function poseRoom (ctx: Ctx, entity: Simulated): Room` -- The room the box has to stand, sneak and crawl, among the blocks only (PlayerBoundingBoxStateUpdateSystem asks the block source's collision shapes: a boat over the player's head does not make it sneak).
 - `function decideFlight (ctx: Ctx, entity: Simulated, tick: TickState): { flyIntent: boolean, glideIntent: boolean }` -- The fly toggle, the glide start / stop and the creative glide lift; returns the intents the sneak decision reads.
 - `function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint: SprintRequest): void` -- The pose of the tick, in order: the swim pose amount steps from the previous tick's flags; the swim starts or stops; the fly and glide triggers run; the sneak / crawl / swim intent is decided and applied to the flags.
 
@@ -129,7 +135,7 @@ The move: the velocity becomes a requested move (slowed down inside cobweb, powd
 
 The riptide spin of the tick: a requested launch, then the spin's end rules, both before the pose is decided.
 
-- `function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out.
+- `function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array, yawByDegrees = false): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out. `yawByDegrees`: before 1.26.20 the launch's yaw is looked up by the degrees.
 
 ### `tick/state.ts`
 
@@ -150,14 +156,16 @@ The travel of the tick: gliding, or the fly controls, the jump and the input's p
 
 - `function isGliding (entity: Simulated): boolean` -- Gliding this tick: the glide flag, out of water, lava and climbables.
 - `function useFirework (entity: Simulated): void` -- A firework rocket used this tick (consumed) while gliding gives the glide boost its client length.
-- `function glideTick (entity: Simulated, table?: Float32Array): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
+- `function glideTick (entity: Simulated, table?: Float32Array, fastMath = false): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
 - `function flightControls (ctx: Ctx, entity: Simulated): void` -- The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is creative's in creative (and in an unknown game mode).
 - `function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): void` -- A jump from the ground, when the cooldown allows: the cooldown restarts, then -- unless the player stands on powder snow -- the impulse (only ever raising the vertical velocity), the start-jumping action, and, while sprinting, the push along the facing.
 - `function jump (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The jump of the tick, in the client's order: a held jump in the swim pose holds still; on a ladder or vine it climbs at 0.2 (in water too: the sink on the sneak key runs first and the climb replaces it), and a fresh press in scaffolding climbs; in a liquid it rises (and the sneak key sinks in water); on the ground it jumps.
 - `function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): number` -- The travel speed for the travel type: flying, or on foot (the ground's friction -- soul sand's only without Soul Speed --, the air, a liquid), with Depth Strider in water, or a dolphin's boost swimming.
 - `function swimSteering (entity: Simulated): void` -- A swimmer's vertical velocity follows the look (faster when looking steeply down), unless jump is held; with the head out of the water and looking up it stops.
 - `function travel (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The input pushed along the yaw at the travel speed, then the swim steering.
-- `function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: { x: number, z: number }): boolean` -- Auto jump (the client option): standing and not sneaking, a player whose box, carried by the velocity it started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the rising box onto the stair). `start` is the velocity the tick started with. Returns whether it jumped.
+- `function checkNeedAutoJump (ctx: Ctx, entity: Simulated): boolean`
+- `function autoJumpInWater (ctx: Ctx, entity: Simulated, tick: TickState, lastMove: { x: number, z: number }): void`
+- `function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: { x: number, z: number }): boolean` -- Auto jump before 1.21.0 (the client option): standing and not sneaking, a player whose box, carried by the velocity it started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the rising box onto the stair). `start` is the velocity the tick started with. Returns whether it jumped.
 
 ### `tick/vehicle.ts`
 
@@ -173,7 +181,7 @@ One tick of a vehicle the player rides. A boat the player steers is simulated as
 - `function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, roll: () => number = Math.random): void` -- One tick of a boat the player steers. `roll` draws the big-wave chance (uniform in [0, 1)).
 - `function boatBubbleColumns (ctx: Ctx, vehicle: Vehicle, box: Box): void` -- Bubble columns the moved boat is in (the cells of `box`), each with water (not air) above it: a downward one pulls it down 0.03 (to -0.3 at most), an upward one lifts it 0.06 (to 0.7 at most).
 - `function dismount (ctx: Ctx, entity: Player, byRider = true): void` -- The rider leaves the vehicle (the dismount button, or the server taking it off: `byRider` false): it stands at the dismount spot, at rest and on the ground there (so a jump held to leave jumps on the same tick), with its box rebuilt; with no spot it stays where it sat.
-- `function seatPosition (vehicle: Vehicle): Vec3` -- Where the rider sits: the vehicle's position plus the seat, turned by the vehicle's yaw.
+- `function seatPosition (vehicle: Vehicle, drawn = false): Vec3` -- Where the rider sits: the vehicle's position plus the seat, turned by the vehicle's yaw. `drawn`: where the client's frames seat it, by the vehicle's drawn rotation, which for a boat is a quarter turn on from its yaw.
 
 ## movement/: The movement rules
 
@@ -182,8 +190,10 @@ One tick of a vehicle the player rides. A boat the player steers is simulated as
 The move with collisions, and the step up onto a block the horizontal move ran into.
 
 - `function tryStep (world: World, box: Box, requested: Vec3Like, plain: Vec3, stepHeight: number, mover: Mover, limit: Vec3Like = FULL_DEPENETRATION): Vec3` -- The step candidate: up by the step height then across, and, when the stretched box cannot rise that high, up only as far as it can then across; the longer horizontal path wins, and settles back down. Returns `plain` when stepping gets no further.
-- `function mayStep (onGround: boolean, requested: Vec3Like, applied: Vec3Like): boolean` -- Whether a step is tried: the horizontal move was clipped, and the player is on the ground or its fall was stopped.
-- `function moveWithCollisions (world: World, box: Box, requested: Vec3Like, onGround: boolean, stepHeight: number, descending: boolean, limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport, moverFacts: Partial<Mover> = {}): Vec3` -- The movement the box can make of `requested`, stepping up where that gets further. `limit` is the depenetration limit; `report` receives the plain move's summed clip depths.
+- `function clientStep (world: World, box: Box, requested: Vec3Like, plain: Vec3Like, stepHeight: number, mover: Mover, limit: Vec3Like = FULL_DEPENETRATION): { moved: Vec3, box: Box } | null` -- The client's step (from 1.21.130): the clipped move is swept again from the box it started at, raised by the step height (up, then x, then z), through the shapes whose floor is below the top of the box (one at or above the head is not stepped onto, nor bumped into), then straight back down by what the rise moved. It does not count when the box ends inside any shape (the ones left out too), or gets no further across than the clipped move. Returns the movement and the box it leaves, or null.
+- `function mayStep (onGround: boolean, requested: Vec3Like, applied: Vec3Like, flying = false): boolean` -- Whether a step is tried: the horizontal move was clipped, and the player is on the ground or its fall was stopped (with the client's step, also while flying).
+- `interface StepRules` -- The step rules of a move: the client's step (`client`, from 1.21.130), and whether the player flies.
+- `function moveWithCollisions (world: World, box: Box, requested: Vec3Like, onGround: boolean, stepHeight: number, descending: boolean, limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport, moverFacts: Partial<Mover> = {}, rules: StepRules = {}): Vec3` -- The movement the box can make of `requested`, stepping up where that gets further. `limit` is the depenetration limit; `report` receives the plain move's summed clip depths, and the box a client step leaves.
 
 ### `movement/closest-space.ts`
 
@@ -197,11 +207,12 @@ The push toward free space: a player the server asks to push out of blocks, whos
 The collision sweep: the box moves one axis at a time (Y, then X, then Z), each shape clipping the axis motion in turn. A shape clips only when it overlaps the box on the two other axes and is separated on the moving one by less than the motion; a shape the box already overlaps on all three axes pushes it out along the shallowest axis when that penetration is within the depenetration limit of that axis (movement/depenetration.ts), and is moved through otherwise. Gaps within 1e-6 of zero count as touching: a box a float32 step inside a block top rests there, unpushed.
 
 - `const FULL_DEPENETRATION` -- A whole block on each axis: the limit while nothing holds the player.
-- `interface SweepReport` -- What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes it was made against. What a move reports: the clip depths summed, the collision boxes it met, and how far a step raised it.
+- `interface SweepReport` -- What a sweep reports besides the movement: the penetration depths of every clip, summed, and the collision boxes it was made against. What a move reports: the clip depths summed, the collision boxes it met, how far a step raised it, and the box the client's step left.
 - `interface Clip` -- The result of clipping one axis of a motion against one shape.
 - `function clipAxis (shape: BoxLike, box: BoxLike, motion: Axis3): Clip` -- Clips the motion `motion` (one non-zero component) of `box` against `shape`.
 - `function sweep (box: BoxLike, mx: number, my: number, mz: number, shapes: readonly BoxLike[], limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3` -- Sweeps `box` (moved in place) by the requested movement through `shapes`, walked backwards once per axis; returns the movement applied. `limit` is the depenetration limit per axis; `report` receives the summed clip depths.
-- `function collide (world: World, box: Box, mx: number, my: number, mz: number, mover?: Mover, limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3` -- Sweeps `box` (moved in place) against the blocks around the path; returns the movement applied.
+- `function sweepSteps (box: BoxLike, steps: ReadonlyArray<readonly [number, number, number]>, shapes: readonly BoxLike[], limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3` -- Sweeps `box` (moved in place) by each of the motions in turn through `shapes`; returns the movement applied.
+- `function collide (world: World, box: Box, mx: number, my: number, mz: number, mover?: Mover, limit: Vec3Like = FULL_DEPENETRATION, report?: SweepReport): Vec3` -- Sweeps `box` (moved in place) against the blocks around the path; returns the movement applied. The path is the box expanded by the movement in float32, as the client's: a movement too small to move a face in float32 does not reach a shape that face touches.
 
 ### `movement/depenetration.ts`
 
@@ -262,7 +273,7 @@ Creative flight and elytra gliding: the double-tap fly toggle, the glide start /
 
 Elytra gliding, operation for operation: lift from the pitch, fall speed traded for forward speed while descending, the nose-down dive, steering a tenth of the way toward the entry speed along the look direction, the firework boost, then the drag.
 
-- `function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array): void` -- One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the build's sine table.
+- `function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array, fastMath = false): void` -- One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the build's sine table. `fastMath`: the fast-math builds before 1.26.20 (the 1.21.132 recordings) divide by the horizontal length as a product with its reciprocal, and take the lift's pull as lift x (0.75 x gravity) - gravity.
 
 ### `movement/input.ts`
 
@@ -279,7 +290,7 @@ mineflayer's booleans (forward/back/left/right/jump/sneak/sprint) are the key le
 - `interface SneakPose` -- What the sneak scale depends on.
 - `function sneakFactor (pose: SneakPose): number` -- The sneak scale: 0.3, raised by 0.15 per Swift Sneak level up to 1.
 - `function scaleMove (move: XZ, keys: RawKeys, pose: SneakPose): XZ` -- The move scaled for sneaking: when the sneak key or descend is down, or the player already sneaks or crawls (so it holds for the tick the key is released), and never while flying, swimming or on the tick after being in water.
-- `function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose): CookedInput` -- One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector), the stick, and the derived flags.
+- `function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose): CookedInput` -- One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector: a stick off centre as it is, a stick's corner past unit length too; the move clamps it), the stick, and the derived flags.
 - `const USING_ITEM_MOVE` -- Using an item (eating, drinking, drawing a bow) scales the move to 0.1225 (0.35 squared) -- the move the packet reports and the one the sprint decision reads.
 - `function usingItemMove (move: XZ): XZ`
 - `function travelInput (input: CookedInput): XZ` -- The move the travel uses: the cooked move damped by 0.98.
@@ -292,7 +303,7 @@ Jumping, and rising or sinking in a liquid with the jump and sneak keys.
 - `const SCAFFOLDING_CLIMB_SPEED` -- The climb and descend speed in scaffolding.
 - `function climbSpeed (kind: ClimbableKind): number` -- The climb speed of a climbable.
 - `function waterSink (y: number, { down, downSlow, flying }: { down?: boolean | undefined, downSlow?: boolean | undefined, flying?: boolean | undefined }): number` -- Sneaking in water sinks 0.04 per tick (the sneak key or the slow descend), unless flying.
-- `function jumpReduced (feet: Block | null | undefined, below: Block | null | undefined): boolean` -- Whether a jump from these blocks (the one at the feet and the one below) is reduced.
+- `function jumpReduced (feet: Block | null | undefined, below: Block | null | undefined, feetOnCellFloor = true): boolean` -- Whether a jump from these blocks is reduced: the block at the feet, or -- with the feet on the floor of their cell, or in a carpet -- the block below.
 - `function jumpVelocity (base: number, jumpBoost: number | undefined, reduced: boolean): number` -- The jump impulse: 0.42 plus 0.1 per Jump Boost level, times 0.6 when reduced.
 - `function sprintJumpBoost (vel: Vec3Like, yawDeg: number, boost: number, table?: Float32Array, cosineByDegrees = false): void` -- A sprint jump also pushes 0.2 along the facing direction (`table`: the build's sine table; `cosineByDegrees`: before 1.16.220 the cosine's index comes from the degrees too).
 - `interface LiquidJumpFacts` -- The facts the jump reads in a liquid.
@@ -316,9 +327,9 @@ The player's collision box. The float32 box is the source of truth and the posit
 - `interface Dimensions` -- An entity's box size: width, height, and the offset of its floor below the position.
 - `function boxAround (position: Vec3Like, dimensions: Dimensions): BoxLike` -- The box of an entity at `position`: centred on x and z, its floor the position less the vertical offset and its ceiling that floor plus the height (not the position plus the height less the offset, a different float32).
 - `function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): boolean` -- Whether the box was last built or moved at the player's current position.
-- `function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState` -- The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32; before 1.20.40 only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next tick, `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's state.
+- `function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState` -- The box at `height`: resized around the position on a pose change (the feet stay, x and z rebuilt in float32 from the position, not the box's centre, which a box rebuilt around a position can miss by a float32 step; before 1.20.40 only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next tick, `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's state.
 - `function dropBox (st: BedrockState): void` -- Forgets the box, so the next tick rebuilds it around the position.
-- `function applyMovementToBox (entity: Player, applied: Vec3Like): void` -- Moves the box by the applied movement (each axis that moved) and the position with it: the feet are the box's floor, and x and z its centre even on an axis that did not move (a box rebuilt around a position, as after a teleport, can centre a float32 step off it).
+- `function applyMovementToBox (entity: Player, applied: Vec3Like, moved?: BoxLike): void` -- Moves the box by the applied movement (each axis that moved) and the position with it: the feet are the box's floor, and x and z its centre even on an axis that did not move (a box rebuilt around a position, as after a teleport, can centre a float32 step off it). `moved`, where given, is the box the move left (the client's step sets the box its sweeps took, not one moved by the sum of their parts).
 - `interface CatchFacts` -- The facts of the move a scaffolding catch reads.
 - `function catchOnScaffolding (world: World, entity: Player, facts: CatchFacts): boolean` -- Scaffolding has no collision, but a player falling past the top of a scaffolding column is caught on it: the fall crossed a whole-block height with scaffolding under the whole footprint below it, and the player was falling from above (or stood on the column's second layer). Moves the box onto the top and returns true when caught.
 
@@ -343,6 +354,8 @@ The player's pose: standing, sneaking, crawling, swimming. The pose the player w
 - `function raisePoseActions (st: BedrockState, changes: PoseChanges, actions: Set<string>): void` -- One start / stop action per pose whose wanted value differs from its flag.
 - `function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>, swimAwaitsServer = false): void` -- The actions applied to the flags, each start before its stop (both on one tick leave the flag off). `swimAwaitsServer`: a start or stop of swimming only asks for it; the server's restated flag makes it (before 1.20.40).
 - `function poseChanged (actions: ReadonlySet<string>): boolean` -- Whether any pose action fired this tick (the box then takes the new pose's height).
+- `function eyeOffsetTarget (horizontal: boolean, sneaking: boolean): number`
+- `function stepEyeOffset (offset: number, target: number): number`
 
 ### `movement/sneak-edge.ts`
 
@@ -357,7 +370,7 @@ The riptide spin attack: releasing a charged riptide trident launches the player
 
 - `const SPIN_HIT_BOUNCE` -- Every mob hit bounces the velocity back by this.
 - `interface LaunchFacts` -- The facts the launch reads: the rotation in degrees, the riptide level, and the previous tick's ground and water state (in water with the head out).
-- `function riptideImpulse (facts: LaunchFacts): Vec3Like` -- The velocity a launch adds: the normalised look direction times (level + 1) * 0.75, its rise adjusted on the ground. The look comes from the sine table, so it is never too short to normalise.
+- `function riptideImpulse (facts: LaunchFacts): Vec3Like` -- The velocity a launch adds: the normalised look direction times (level + 1) \* 0.75, its rise adjusted on the ground. The look comes from the sine table, so it is never too short to normalise.
 - `interface SpinState` -- The spin's state between ticks.
 - `interface SpinFacts` -- The facts the spin's end reads: the mobs hit this tick, and the previous move's wall and ground flags.
 - `function bounceOffHits (vel: Vec3Like, hits: number): void` -- Each mob hit scales the velocity (in place) by -0.2, one hit at a time.
@@ -436,6 +449,8 @@ Ladders, vines and scaffolding.
 - `function scaffoldingUnder (world: World, aabb: BoxLike, y: number): boolean` -- Whether any cell of layer `y` under the box's footprint (shrunk by 0.001) is scaffolding.
 - `function climbableAt (world: World, pos: Vec3Like, aabb: BoxLike, leatherBoots = false): ClimbableKind | null` -- What the player climbs: the block at the feet (a ladder, any vine, scaffolding, powder snow in leather boots), else scaffolding anywhere in the feet's layer under the box.
 - `function exitingScaffolding (world: World, pos: Vec3Like, vel: Vec3Like, collidedVertically: boolean): boolean` -- Whether a climb in scaffolding is leaving it sideways: the feet are in scaffolding, the move enters another cell, and that cell is not scaffolding. A vertical collision (a ceiling) never counts.
+- `interface ClimbBlockFlags` -- What the client senses after each move: scaffolding in the layer of the feet and in the layer below, and a block the player can climb by jumping in the same two layers -- scaffolding standing on something other than air or water, or powder snow for a player that can stand on snow (in leather boots). `overPowderSnow`: the first such block found in the layer below is powder snow.
+- `function senseClimbBlocks (world: World, aabb: BoxLike, canStandOnSnow: boolean): ClimbBlockFlags`
 
 ### `world/honey.ts`
 
@@ -494,9 +509,9 @@ An axis-aligned box. The methods do plain double arithmetic; callers that keep a
 
 The float sine and cosine the travel rotates the input with, in the two shapes the game's builds compute them, and the game's sine table. data/crt-math.wasm carries the routines and the table, transcribed from the C runtime's machine code and compiled without fast math or fused multiply-adds, so each result is the runtime's float32 bit for bit.
 
-scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running            runtime on 500,000 angles.   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It            differs from the scalar routines on about four fifths of angles, by one float32 step.
+scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running runtime on 500,000 angles. paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It differs from the scalar routines on about four fifths of angles, by one float32 step.
 
-table  - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf            of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired            routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536)            (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
+table - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536) (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
 
 Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
 
@@ -538,6 +553,7 @@ Angles and directions. The game's 65536-entry sine table drives the view vector 
 - `function tableSin (index: number, table: Float32Array = TABLE): number` -- The table entry at `index`, wrapped to the table.
 - `function tableSinDeg (deg: number, table?: Float32Array): number` -- Table sine / cosine of an angle in degrees (the scaled angle truncated to an index first).
 - `function tableCosDeg (deg: number, table?: Float32Array): number` -- Table cosine of an angle in degrees.
+- `function tableCosFoldedDeg (deg: number, table?: Float32Array): number` -- Table cosine of an angle in degrees with the quarter turn added before the truncation, as the radians cosine does: the radians routine on an angle whose two scale factors (to radians, to an index) a fast-math build folded into one.
 - `function tableSinRad (radians: number, table?: Float32Array): number` -- Table sine / cosine of an angle in radians. The cosine adds the quarter turn to the scaled float before the truncation, which is toward zero, so adding it after would differ for negative angles.
 - `function tableCosRad (radians: number, table?: Float32Array): number` -- Table cosine of an angle in radians.
 - `function wrapDegrees (value: number): number` -- Into (-180, 180] through a +180 / -180 round trip in float32.
@@ -579,12 +595,13 @@ What the server's movement packets write to the player: a teleport, a movement c
 
 - `interface Teleport` -- A move of the local player: the eye position, the rotation, the mode and the ground flag.
 - `function handleTeleport (entity: Player, teleport: Teleport, eyeHeight: number): void` -- A move of the local player. The position is the eye position. A teleport zeroes the velocity and makes the next tick report it handled and skip its travel and move. The ground flag and the rotation are installed; the box is rebuilt at the next tick; the collision flags of the previous move stand.
+- `function setInterpolationTarget (entity: Player, target: Vec3Like, mustBeCompleted: boolean): void` -- A server move of the local player (a MoveActorDelta with a force bit, as a piston's push): the client moves it there over three ticks (MovementInterpolation::setInterpolationTargets). While a target the server marked to be completed is still moving, a new one that is not so marked waits queued.
 - `interface MoveCorrection` -- A movement correction: the eye position, the velocity and the ground flag.
 - `function applyCorrection (entity: Player, correction: MoveCorrection, eyeHeight: number): void` -- A movement correction: the position (eye height included), velocity and ground flag installed, the collision flags cleared, and the box rebuilt at the next tick.
 - `function applyMotion (entity: Player, motion: Vec3Like): void` -- Restated actor flags, and the box height sent with a pose. A motion the server sets on the player (a knockback, an explosion): the velocity and nothing else.
 - `interface ActorFlags`
 - `const ACTOR_FLAG_NAMES` -- The actor flags a server restates.
-- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and z; a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
+- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
 - `interface ActorRecord` -- A plain actor: position, velocity, ground flag, teleported mark and box.
 - `interface SpatialCorrection` -- A position correction or teleport of a plain actor.
 - `function applySpatialCorrection (actor: ActorRecord, correction: SpatialCorrection, dimensions: Dimensions): ActorRecord` -- A position correction, or a teleport (`op: 'teleport'`): the two differ in that a teleport zeroes the velocity where a correction copies the packet's, and a teleport marks the actor teleported. Both rebuild the box.
@@ -615,11 +632,32 @@ The player_auth_input packet the client sends after each tick, built from the si
 - `function inputFlags (entity: Player, rules: InputRules = {}): Set<string>` -- The input flags of the tick just simulated, as camelCase names: the raw key bits, the input's derived bits, the start / stop actions the tick raised, the move's collision flags, and the constant a keyboard-and-mouse client sets.
 - `function buildPlayerAuthInput (entity: Player, eyeHeight = 1.6200100183486938, rules: InputRules = {}): Record<string, unknown>` -- The packet, in bedrock-protocol's field names (the caller adds `tick` and, where the version has them, the presence flags). The position is the eye position, `delta` the velocity after friction, the rotation the tick's; the camera orientation is the look direction (the client's camera follows it within 1e-3), the head yaw the yaw.
 
+### `network/predicted-movement.ts`
+
+How the client follows an entity the server moves (a boat, a minecart, a mob), with its predicted-movement service on: every move, motion and spawn of the entity goes into a history stamped with the client's steady clock, and each tick the entity is lerped towards the point of that history a window behind the tick's clock (the window grows with the measured gap between moves), then stepped a third of the way there.
+
+Times are steady-clock nanoseconds as plain numbers (exact integers below 2^53, about 104 days).
+
+- `interface Rot2` -- An entity's rotation, degrees: x the pitch, y the yaw.
+- `interface HistoryItem` -- One history item: a MoveHistoryItem (a move, a spawn's position) or a MotionHistoryItem (a motion, a spawn's velocity, a motion hint).
+- `interface LerpedInterval` -- A lerped interval: when its value changes it lerps from the old one to the new over three ticks.
+- `interface PredictionRuntime` -- RuntimePredictionData: the gaps between the stamps the history was given.
+- `interface Interpolator` -- MovementInterpolatorComponent: the target the entity is stepped towards and the steps left.
+- `type PredictionOutcome` -- What a tick of the prediction decided (the counter it bumped).
+- `interface SequenceCounter` -- The counter the history items take their sequence ids from (a process-global counter in the client).
+- `interface PredictedMovementOptions`
+- `interface FollowedEntity` -- The entity a tick of the prediction reads and moves: its position, rotation and head yaw, and whether it has the on-ground flag (what a resumed history's first item asks: to be reached in full).
+- `function quantiseAngle (degrees: number): number` -- An angle as a MoveActorAbsoluteData keeps it: a signed byte of 360/256 degrees, toward zero, read back.
+- `function angleDelta (to: number, from: number): number` -- The shortest signed turn from `from` to `to`, degrees (sub_1410CFA20).
+- `function lerpRotation (a: number, b: number, t: number): number` -- A rotation lerped the short way round (mce::Math::lerpRotate).
+- `function wrapDegrees (value: number): number` -- An angle wrapped into [-180, 180).
+- `class PredictedMovement`
+
 ### `network/rewind.ts`
 
 The movement history the client keeps: the inputs of the last few ticks and the state after each. A server update stamped for an earlier tick is installed there and the ticks since are simulated again with the inputs they had, so a packet that arrives a few ticks late lands where the server meant it.
 
-const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's inputs; physics.simulatePlayer(state, world) } })   // every tick: rewind.push(frame); step(state, frame); rewind.snapshot(frame.t, state)   // a correction stamped for tick T: rewind.rewindTo(T, state, () => physics.applyCorrection(state, correction))
+const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's inputs; physics.simulatePlayer(state, world) } }) // every tick: rewind.push(frame); step(state, frame); rewind.snapshot(frame.t, state) // a correction stamped for tick T: rewind.rewindTo(T, state, () => physics.applyCorrection(state, correction))
 
 - `function cloneValue<T> (value: T): T` -- A deep copy: vectors, anything with clone(), sets, maps, arrays and plain objects.
 - `function cloneState<T> (state: T): T` -- A deep copy of a player state.
@@ -631,7 +669,7 @@ const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's in
 
 A local player's session: its ticks, the history they leave, and the server's movement packets applied on the tick they take effect. The same session serves a live client and a recording's replay.
 
-const session = new BedrockSession({ physics, world })   session.handlePacket(name, params)   // a packet as bedrock-protocol decodes it; takes effect next tick   session.tick(state, frame)           // one tick: the packets due, then the simulation
+const session = new BedrockSession({ physics, world }) session.handlePacket(name, params) // a packet as bedrock-protocol decodes it; takes effect next tick session.tick(state, frame) // one tick: the packets due, then the simulation
 
 `state` is the player (a PlayerState or the same shape) and `frame` the tick's inputs: { t, control, yaw?, pitch?, bedrockYaw?, bedrockPitch?, riptideLaunch?, spinHits?, fireworkUsed?, usingItem?, itemUseStarted? }. The session keeps each tick's frame and the state after it, so a correction stamped for an earlier tick is installed there and the ticks since are simulated again with their inputs.
 

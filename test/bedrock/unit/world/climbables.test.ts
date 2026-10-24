@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import { Box } from '../../../../lib/bedrock/math/box.ts'
-import { climbableAt, exitingScaffolding, scaffoldingUnder } from '../../../../lib/bedrock/world/climbables.ts'
+import { climbableAt, exitingScaffolding, scaffoldingUnder, senseClimbBlocks } from '../../../../lib/bedrock/world/climbables.ts'
 import { worldOf } from '../helpers.ts'
 
 const at = (x: number, y: number, z: number) => ({ x, y, z })
@@ -33,5 +33,18 @@ describe('bedrock world/climbables', () => {
     assert.ok(!exitingScaffolding(world, pos, at(0, 0, 0.05), false), 'staying in the cell')
     assert.ok(!exitingScaffolding(world, pos, at(0.6, 0, 0), true), 'against a ceiling')
     assert.ok(!exitingScaffolding(world, at(3.5, 0.2, 0.5), at(0.6, 0, 0), false), 'not in scaffolding')
+  })
+
+  it('senses scaffolding and blocks climbed by jumping in the feet layer and the layer below', () => {
+    const tower = worldOf({ '0,0,0': 'stone', '0,1,0': 'scaffolding', '0,2,0': 'scaffolding' }, null)
+    assert.deepStrictEqual(senseClimbBlocks(tower, box(0.5, 3, 0.5), false), { inScaffolding: false, overScaffolding: true, inAscendableBlock: false, overDescendableBlock: true, overPowderSnow: false })
+    assert.deepStrictEqual(senseClimbBlocks(tower, box(0.5, 2.5, 0.5), false), { inScaffolding: true, overScaffolding: true, inAscendableBlock: true, overDescendableBlock: true, overPowderSnow: false })
+    // scaffolding over air or water is not climbed by jumping
+    const hanging = worldOf({ '0,1,0': 'scaffolding', '0,0,0': 'water' }, null)
+    assert.deepStrictEqual(senseClimbBlocks(hanging, box(0.5, 2, 0.5), false), { inScaffolding: false, overScaffolding: true, inAscendableBlock: false, overDescendableBlock: false, overPowderSnow: false })
+    // powder snow only in leather boots
+    const snow = worldOf({ '0,0,0': 'powder_snow' }, null)
+    assert.strictEqual(senseClimbBlocks(snow, box(0.5, 1, 0.5), false).overDescendableBlock, false)
+    assert.deepStrictEqual(senseClimbBlocks(snow, box(0.5, 1, 0.5), true), { inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: true, overPowderSnow: true })
   })
 })

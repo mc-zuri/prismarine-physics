@@ -1,15 +1,16 @@
 // The travel of the tick: gliding, or the fly controls, the jump and the input's push for the travel type.
 import { Box } from '../math/box.ts'
 import { f } from '../math/float.ts'
-import { pitchOf, viewOf, yawOf } from '../math/rotation.ts'
+import { directionFromRotation, pitchOf, viewOf, yawOf } from '../math/rotation.ts'
 import { flyingSpeed, verticalFlightControl } from '../movement/flight.ts'
 import { glide } from '../movement/glide.ts'
-import { climbSpeed, jumpReduced, jumpVelocity, liquidJump, sprintJumpBoost, swimPoseHold, waterSink } from '../movement/jump.ts'
+import { climbSpeed, jumpReduced, jumpVelocity, liquidJump, SCAFFOLDING_CLIMB_SPEED, sprintJumpBoost, swimPoseHold, waterSink } from '../movement/jump.ts'
 import { boostedWaterSpeed } from '../movement/dolphin.ts'
 import { fireworkBoost, GLIDE_BOOST_RATE } from '../movement/movement-effects.ts'
 import { depthStriderLevel, depthStriderSpeed, frictionInfluencedSpeed, movementSpeed, moveRelative, walkSpeed, walkSpeedParts } from '../movement/travel.ts'
 import type { Ctx, Simulated } from '../types.ts'
-import { blockAt, blockName, collisionBoxes, standingOnBlock } from '../world/blocks.ts'
+import { blockAt, blockBounds, blockName, collisionBoxes, standingOnBlock, worldShapes } from '../world/blocks.ts'
+import { isLavaName, liquidInInnerBox } from '../world/liquids.ts'
 import type { TickState } from './state.ts'
 
 const SWIM_STEER_STEEP = f(-0.2)
@@ -30,10 +31,10 @@ export function useFirework (entity: Simulated): void {
 
 // One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts
 // down two a tick.
-export function glideTick (entity: Simulated, table?: Float32Array): void {
+export function glideTick (entity: Simulated, table?: Float32Array, fastMath = false): void {
   const boost = entity.fireworkRocketDuration! > 0 || entity.fireworkRocketDuration === -1
   if (entity.fireworkRocketDuration! > 0) entity.fireworkRocketDuration = Math.max(entity.fireworkRocketDuration! - GLIDE_BOOST_RATE, 0)
-  glide(entity.vel, pitchOf(entity), viewOf(entity, table), entity.slowFalling! > 0, boost, table)
+  glide(entity.vel, pitchOf(entity), viewOf(entity, table), entity.slowFalling! > 0, boost, table, fastMath)
 }
 
 // The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is
@@ -60,11 +61,12 @@ export function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): v
   const st = entity.bedrock
   const vel = entity.vel
   const aabb = st.aabb!
-  const feet = blockAt(ctx.world, entity.pos.x, aabb.minY, entity.pos.z)
-  const below = blockAt(ctx.world, entity.pos.x, aabb.minY - 1, entity.pos.z)
+  const feetY = Math.floor(aabb.minY)
+  const feet = blockAt(ctx.world, entity.pos.x, feetY, entity.pos.z)
+  const below = blockAt(ctx.world, entity.pos.x, feetY - 1, entity.pos.z)
   entity.jumpTicks = ctx.settings.autojumpCooldown
   if (blockName(standingOnBlock(ctx.world, aabb, entity.pos)) === 'powder_snow') return
-  const jumpY = jumpVelocity(ctx.settings.jumpVelocity, entity.jumpBoost, jumpReduced(feet, below))
+  const jumpY = jumpVelocity(ctx.settings.jumpVelocity, entity.jumpBoost, jumpReduced(feet, below, !(feetY < aabb.minY)))
   if (jumpY > vel.y) vel.y = jumpY
   st.actions!.add('startJumping')
   if (tick.sprinting) sprintJumpBoost(vel, yawOf(entity), ctx.settings.sprintJumpBoost, ctx.trig.table, !!ctx.jumpCosineByDegrees)
@@ -80,7 +82,8 @@ export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
   // (before 1.19.80, with auto jump on, a move in water or lava swims up as a held jump does, and is flagged with the
   // jump key held too)
   const move = st.input!.move
-  const autoInLiquid = !!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)
+  // (from 1.21.0 the input update decides it: autoJumpInWater)
+  const autoInLiquid = (!!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)) || !!st.autoJumpingInWater
   if (autoInLiquid) st.actions!.add('autoJumpingInWater')
   const held = keyHeld || autoInLiquid
   const pressed = held && !st.jumpHeld
@@ -89,7 +92,12 @@ export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const sink = { down: st.input!.wantDown, downSlow: st.keys!.wantDownSlow, flying: !!st.flying }
   if (held && st.climbable && !swimPoseHold(st)) {
     if (st.wasInWater) vel.y = waterSink(vel.y, sink)
-    if (st.climbable !== 'scaffolding') vel.y = climbSpeed(st.climbable)
+    // (powder snow the player can climb by jumping rises at scaffolding's speed, as a block it ascends; climbing in
+    // scaffolding or such a block restarts the jump cooldown)
+    const ascends = st.climbable === 'powder_snow' && st.inAscendableBlock && !st.descendThroughBlock
+    if ((st.inScaffolding || st.inAscendableBlock) && !st.descendThroughBlock) entity.jumpTicks = ctx.settings.autojumpCooldown
+    if (ascends) vel.y = SCAFFOLDING_CLIMB_SPEED
+    else if (st.climbable !== 'scaffolding') vel.y = climbSpeed(st.climbable)
     else if (pressed) vel.y = Math.max(vel.y, climbSpeed(st.climbable))
     return
   }
@@ -162,7 +170,170 @@ const AUTO_JUMP_REACH = 1.25
 const AUTO_JUMP_EPSILON = 0.0001
 const AUTO_JUMP_MIN_SPEED = 0.01
 
-// Auto jump (the client option): standing and not sneaking, a player whose box, carried by the velocity it
+// Auto jump from 1.21.0, the client's Player::checkNeedAutoJump: after the move, a player standing, not sneaking, not
+// swimming and not riding, with a move input and the option on, looks ahead along the way it is going (its velocity,
+// or barely moving, its input turned by the yaw), at least seven times its speed. With room above its head, the first
+// block two rays at knee height cross (half a width either side), topped by what stands in the two cells above that
+// block's centre, asks for a jump when it rises more than 0.5 and at most 1.2 above the feet. The jump is the next
+// tick's: it holds the jump key then.
+const AUTO_JUMP_STEP = f(1.2)
+const AUTO_JUMP_LOWEST = f(0.5)
+const AUTO_JUMP_KNEE = f(0.50999999)
+const AUTO_JUMP_STILL = f(0.001)
+const AUTO_JUMP_FACING = f(-0.15)
+const SEGMENT_EPSILON = f(9.9999997e-5)
+
+// Whether the segment from `a` to `b` touches the box: the separating axis test, in the client's operand order.
+function segmentIntersects (box: Box, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  const halfX = f(f(bx - ax) * 0.5)
+  const halfY = f(f(by - ay) * 0.5)
+  const midX = f(f(ax + halfX) - f(f(box.maxX + box.minX) * 0.5))
+  const midY = f(f(ay + halfY) - f(f(box.maxY + box.minY) * 0.5))
+  const extentX = f(f(box.maxX - box.minX) * 0.5)
+  const extentY = f(f(box.maxY - box.minY) * 0.5)
+  const absX = Math.abs(halfX)
+  const absY = Math.abs(halfY)
+  if (Math.abs(midX) > f(absX + extentX)) return false
+  if (Math.abs(midY) > f(absY + extentY)) return false
+  const halfZ = f(f(bz - az) * 0.5)
+  const extentZ = f(f(box.maxZ - box.minZ) * 0.5)
+  const midZ = f(f(az + halfZ) - f(f(box.maxZ + box.minZ) * 0.5))
+  const absZ = Math.abs(halfZ)
+  if (Math.abs(midZ) > f(absZ + extentZ)) return false
+  if (Math.abs(f(f(halfY * midZ) - f(midY * halfZ))) > f(f(f(absY * extentZ) + f(extentY * absZ)) + SEGMENT_EPSILON)) return false
+  if (Math.abs(f(f(halfZ * midX) - f(halfX * midZ))) > f(f(f(absZ * extentX) + f(absX * extentZ)) + SEGMENT_EPSILON)) return false
+  return !(Math.abs(f(f(halfX * midY) - f(halfY * midX))) > f(f(f(absX * extentY) + f(absY * extentX)) + SEGMENT_EPSILON))
+}
+
+// The collision boxes in a box as the client's fetchAABBs lists them: x, then z, then y, from a cell beyond every face.
+function fetchBoxes (ctx: Ctx, query: Box): Box[] {
+  const boxes: Box[] = []
+  for (let x = Math.floor(query.minX) - 1; x <= Math.floor(query.maxX) + 1; x++) {
+    for (let z = Math.floor(query.minZ) - 1; z <= Math.floor(query.maxZ) + 1; z++) {
+      for (let y = Math.floor(query.minY) - 1; y <= Math.floor(query.maxY) + 1; y++) {
+        for (const shape of worldShapes(ctx.world, blockAt(ctx.world, x, y, z), x, y, z)) {
+          const box = new Box(f(shape[0] + x), f(shape[1] + y), f(shape[2] + z), f(shape[3] + x), f(shape[4] + y), f(shape[5] + z))
+          if (box.intersects(query)) boxes.push(box)
+        }
+      }
+    }
+  }
+  return boxes
+}
+
+const minF = (a: number, b: number): number => (a < b ? a : b)
+const maxF = (a: number, b: number): number => (a > b ? a : b)
+
+export function checkNeedAutoJump (ctx: Ctx, entity: Simulated): boolean {
+  const st = entity.bedrock
+  if (!entity.autoJump || entity.vehicle || !entity.onGround || st.sneaking || st.swimming) return false
+  const move = st.input?.move
+  if (!move || (move.x === 0 && move.z === 0)) return false
+  return autoJumpLookAhead(ctx, entity, move)
+}
+
+// Auto jump in water or lava from 1.21.0, as the client's input update decides it at the start of the tick: with the up
+// key held or the stick at least half forward, the option on and not flying, a player in water or lava, not swimming
+// and not riding, auto jumps -- a held jump, flagged autoJumpingInWater -- when the look ahead of checkNeedAutoJump
+// (with the last tick's move) asks for a jump, or while one it started goes on. Each tick it does not, a hold of 20 set
+// when one starts counts down.
+const AUTO_JUMP_IN_WATER_HOLD = 20
+const STICK_EPSILON = f(9.9999997e-5)
+export function autoJumpInWater (ctx: Ctx, entity: Simulated, tick: TickState, lastMove: { x: number, z: number }): void {
+  const st = entity.bedrock
+  const was = !!st.autoJumpingInWater
+  st.autoJumpingInWater = false
+  if (!(st.keys!.up || stickForward(st.input!.analog) >= 0.5) || tick.flying || !entity.autoJump) return
+  const hold = st.autoJumpInWaterHold || 0
+  const inLava = liquidInInnerBox(ctx.world, st.aabb!, isLavaName, 0.1, 0.4)
+  if (!entity.vehicle && (entity.isInWater || inLava) && !st.swimming && (autoJumpLookAhead(ctx, entity, lastMove) || (was && hold !== 0))) {
+    if (!was) st.autoJumpInWaterHold = AUTO_JUMP_IN_WATER_HOLD
+    st.autoJumpingInWater = true
+  } else if (hold !== 0) {
+    st.autoJumpInWaterHold = hold - 1
+  }
+}
+
+// How far forward the stick points: its normalised forward part (none for a centred stick).
+function stickForward (analog: { x: number, z: number }): number {
+  if (analog.x === 0 && analog.z === 0) return 0
+  const length = f(Math.sqrt(f(f(analog.z * analog.z) + f(analog.x * analog.x))))
+  return length >= STICK_EPSILON ? f(analog.z / length) : 0
+}
+
+// The look ahead of Player::checkNeedAutoJump: whether a step 0.5 to 1.2 high stands in the way.
+function autoJumpLookAhead (ctx: Ctx, entity: Simulated, move: { x: number, z: number }): boolean {
+  const aabb = entity.bedrock.aabb!
+  const pos = entity.pos
+  const minY = aabb.minY
+  const speed = walkSpeed(entity, ctx.settings)
+  const toX = f(entity.vel.x + pos.x)
+  const toZ = f(entity.vel.z + pos.z)
+  let dirX = f(toX - pos.x)
+  const dirY = 0
+  let dirZ = f(toZ - pos.z)
+  let lengthSquared = f(f(dirX * dirX) + f(dirZ * dirZ))
+  if (!(lengthSquared > AUTO_JUMP_STILL)) {
+    // barely moving: the move input, by the speed, turned by the yaw (libm sinf / cosf)
+    const inputX = f(move.x * speed)
+    const inputZ = f(move.z * speed)
+    const radians = f(yawOf(entity) * f(0.017453292))
+    const sin = f(Math.sin(radians))
+    const cos = f(Math.cos(radians))
+    dirX = f(f(inputX * cos) - f(inputZ * sin))
+    dirZ = f(f(inputX * sin) + f(inputZ * cos))
+    lengthSquared = f(f(dirZ * dirZ) + f(dirX * dirX))
+    if (!(lengthSquared > AUTO_JUMP_STILL)) return false
+  }
+  const length = f(Math.sqrt(lengthSquared))
+  const inverse = f(1 / length)
+  const normalX = f(dirX * inverse)
+  const normalZ = f(inverse * dirZ)
+  const forward = directionFromRotation(pitchOf(entity), yawOf(entity), ctx.trig.table)
+  if (AUTO_JUMP_FACING > f(f(forward.z * normalZ) + f(forward.x * normalX))) return false
+  const headX = Math.floor(pos.x)
+  const headY = Math.floor(aabb.maxY)
+  const headZ = Math.floor(pos.z)
+  if (blockBounds(blockAt(ctx.world, headX, headY, headZ), headX, headY, headZ)) return false
+  if (blockBounds(blockAt(ctx.world, headX, headY + 1, headZ), headX, headY + 1, headZ)) return false
+  const slow = f(speed * 7)
+  const reach = length > slow ? length : slow
+  const aheadZ = f(toZ + f(normalZ * reach))
+  const aheadX = f(toX + f(normalX * reach))
+  const aheadY = minY
+  const width = f(aabb.maxX - aabb.minX)
+  const height = f(aabb.maxY - aabb.minY)
+  const lowX = minF(aheadX, pos.x)
+  const highX = maxF(aheadX, pos.x)
+  const lowZ = minF(aheadZ, pos.z)
+  const highZ = maxF(aheadZ, pos.z)
+  const sweep = new Box(f(minF(highX, lowX) - width), minY, f(minF(highZ, lowZ) - width), f(width + maxF(highX, lowX)), f(height + aheadY), f(width + maxF(highZ, lowZ)))
+  const startY = f(minY + AUTO_JUMP_KNEE)
+  const endY = f(aheadY + AUTO_JUMP_KNEE)
+  const halfWidth = f(width * 0.5)
+  const sideZ = f(normalX * halfWidth)
+  const sideX = f(halfWidth * f(0 - normalZ))
+  for (const box of fetchBoxes(ctx, sweep)) {
+    const left = segmentIntersects(box, f(pos.x - sideX), startY, f(pos.z - sideZ), f(aheadX - sideX), endY, f(aheadZ - sideZ))
+    const right = segmentIntersects(box, f(pos.x + sideX), startY, f(pos.z + sideZ), f(aheadX + sideX), endY, f(sideZ + aheadZ))
+    if (!left && !right) continue
+    let top = box.maxY
+    const cellX = Math.floor(f(box.minX + f(f(box.maxX - box.minX) * 0.5)))
+    const cellY = Math.floor(f(box.minY + f(f(box.maxY - box.minY) * 0.5)))
+    const cellZ = Math.floor(f(f(f(box.maxZ - box.minZ) * 0.5) + box.minZ))
+    for (let up = 1; up <= 2; up++) {
+      const above = blockBounds(blockAt(ctx.world, cellX, cellY + up, cellZ), cellX, cellY + up, cellZ)
+      if (!above) continue
+      top = above.maxY
+      if (f(top - minY) > AUTO_JUMP_STEP) return false
+    }
+    const rise = f(top - minY)
+    return !(AUTO_JUMP_STEP < rise) && !(rise <= AUTO_JUMP_LOWEST)
+  }
+  return false
+}
+
+// Auto jump before 1.21.0 (the client option): standing and not sneaking, a player whose box, carried by the velocity it
 // started the tick with (and touching counts), runs into a block reaching to the top of the cell the feet are in or
 // above it (a slab's upper half, a stair's upper step, a block a step's height is too low for), within reach, with
 // room above it, jumps -- the jump of the jump key, which a step may then take in (the stairs: the step lifts the

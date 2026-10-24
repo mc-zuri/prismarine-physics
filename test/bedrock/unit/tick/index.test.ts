@@ -115,15 +115,30 @@ describe('bedrock tick/index (the tick sequence)', () => {
     // walking +z toward a block one cell ahead, at `z` with `vz` of velocity
     const walker = (z: number, vz: number, fields = {}) => player([0.5, 0, z], { autoJump: true, vel: new Vec3(0, 0, vz), control: { forward: true }, ...fields })
     const jumped = (p: Player) => !!p.bedrock!.actions!.has('startJumping')
+    // (from 1.21.0 the move asks for the jump, and the next tick takes it)
+    const asked = (p: Player) => !!p.bedrock!.autoJumpNext
 
-    it('jumps onto a block reaching to the top of the feet\'s cell, as the jump key does', () => {
+    it('asks after the move for a jump onto a block rising more than 0.5 and at most 1.2, and takes it the next tick as the jump key', () => {
+      const world = worldOf({ '0,0,1': 'top_slab' })
       const p = walker(0.5, 0.25)
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), p)
+      simulatePlayer(ctx(world), p)
+      assert.deepStrictEqual([asked(p), jumped(p)], [true, false])
+      simulatePlayer(ctx(world), p)
       assert.ok(jumped(p))
       assert.ok(p.bedrock!.input!.jumping)
       const off = walker(0.5, 0.25, { autoJump: false })
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), off)
-      assert.ok(!jumped(off))
+      simulatePlayer(ctx(world), off)
+      assert.ok(!asked(off))
+      const low = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' })), low)
+      assert.ok(!asked(low), 'half a block is stepped onto')
+    })
+
+    it('jumps in the tick onto a block reaching to the top of the feet\'s cell before 1.21.0', () => {
+      const p = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' }), { rules: { autoJumpAnyStep: true } }), p)
+      assert.ok(jumped(p))
+      assert.ok(p.bedrock!.input!.jumping)
     })
 
     it('leaves the ground without rising onto a block a step climbs before 1.17.0, reporting the start from 1.16.210', () => {
@@ -151,40 +166,74 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(jumped(older))
     })
 
-    it('looks ahead by the velocity, from 0.01 a tick, or touching a block it is pressed against', () => {
+    it('looks ahead seven times its speed, or by its velocity when that is further', () => {
+      const near = walker(0.5, 0.005)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), near)
+      assert.ok(asked(near), 'barely moving, by its input')
+      const far = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,2': 'top_slab' })), far)
+      assert.ok(!asked(far), 'a block beyond the reach')
+      // (a slow walker: seven times its speed falls short of where its velocity takes it)
+      const slow = { attributes: { 'minecraft:movement': { base: 0.01, current: 0.01 } } }
+      const byVelocity = walker(0.5, 1, slow)
+      simulatePlayer(ctx(worldOf({ '0,0,2': 'top_slab' })), byVelocity)
+      assert.ok(asked(byVelocity), 'its velocity reaches further')
+      const beyond = walker(0.5, 1, slow)
+      simulatePlayer(ctx(worldOf({ '0,0,3': 'top_slab' })), beyond)
+      assert.ok(!asked(beyond), 'a block beyond the velocity')
+    })
+
+    it('looks ahead by the velocity before 1.21.0, from 0.01 a tick, or touching a block it is pressed against', () => {
+      const rules = { rules: { autoJumpAnyStep: true } }
       const slow = walker(0.5, 0.005)
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), slow)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' }), rules), slow)
       assert.ok(!jumped(slow))
       const short = walker(0.5, 0.1)
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), short)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' }), rules), short)
       assert.ok(!jumped(short), 'the velocity does not reach the block')
       const pressed = walker(0.7, 0, { isCollidedHorizontally: true })
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), pressed)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' }), rules), pressed)
       assert.ok(jumped(pressed))
     })
 
-    it('does not jump without room above the block, at a block beyond reach, off the ground or in water', () => {
+    it('does not ask with a block above the one ahead, at a block too high, off the ground or sneaking', () => {
       const roofed = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab', '0,2,1': 'stone' })), roofed)
-      assert.ok(!jumped(roofed))
+      assert.ok(!asked(roofed))
       const fence = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'fence' })), fence)
-      assert.ok(!jumped(fence))
+      assert.ok(!asked(fence))
       const falling = walker(0.5, 0.25, { onGround: false })
       simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), falling)
+      assert.ok(!asked(falling))
+      const sneaking = walker(0.5, 0.25, { control: { forward: true, sneak: true } })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), sneaking)
+      assert.ok(!asked(sneaking))
+    })
+
+    it('does not jump before 1.21.0 without room above the block, at a block beyond reach, off the ground or in water', () => {
+      const rules = { rules: { autoJumpAnyStep: true } }
+      const roofed = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab', '0,2,1': 'stone' }), rules), roofed)
+      assert.ok(!jumped(roofed))
+      const fence = walker(0.5, 0.25)
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'fence' }), rules), fence)
+      assert.ok(!jumped(fence))
+      const falling = walker(0.5, 0.25, { onGround: false })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' }), rules), falling)
       assert.ok(!jumped(falling))
       const wet = walker(0.5, 0.25)
-      simulatePlayer(ctx(worldOf({ '0,0,0': 'water', '0,1,0': 'water', '0,0,1': 'top_slab' })), wet)
+      simulatePlayer(ctx(worldOf({ '0,0,0': 'water', '0,1,0': 'water', '0,0,1': 'top_slab' }), rules), wet)
       assert.ok(!jumped(wet))
     })
 
-    it('does not jump standing still, and passes the blocks beside the way and the ground under it', () => {
+    it('does not ask standing still, and passes the blocks beside the way and the ground under it', () => {
       const still = player(undefined, { autoJump: true })
       simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab' })), still)
-      assert.ok(!jumped(still))
+      assert.ok(!asked(still))
       const beside = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '2,0,1': 'top_slab', '0,0,1': 'top_slab', '2,1,1': 'stone' })), beside)
-      assert.ok(jumped(beside), 'the blocks beside the box and its jump are not in the way')
+      assert.ok(asked(beside), 'the blocks beside the box and its jump are not in the way')
     })
 
     it('swims up in lava too, flagged with the jump key held too, but not swimming or without a move', () => {

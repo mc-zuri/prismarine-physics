@@ -90,5 +90,13 @@ describe('bedrock movement/collision', () => {
       const moved = collide(world, player(0.5, 0), 0.5, -0.1, 0)
       assert.deepStrictEqual([moved.x, moved.y, moved.z], [f(1 - f(0.8)), 0, 0])
     })
+
+    it('does not reach a block a face touches with a movement too small to move that face in float32', () => {
+      const world = worldOf({ '0,15,2171': 'stone' })
+      const box = new Box(f(0.2), 15, 2170.39990234375, f(0.8), f(16.8), 2171)
+      assert.strictEqual(collide(world, box, 0, 0, f(8.5e-6)).z, f(8.5e-6))
+      assert.strictEqual(box.maxZ, 2171, 'the face did not move')
+      assert.strictEqual(collide(world, new Box(f(0.2), 15, 2170.39990234375, f(0.8), f(16.8), 2171), 0, 0, 0.01).z, 0)
+    })
   })
 })

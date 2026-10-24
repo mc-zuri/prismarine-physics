@@ -52,6 +52,19 @@ export function handleTeleport (entity: Player, teleport: Teleport, eyeHeight: n
   if (mode === MoveMode.teleport) st.teleported = true
 }
 
+// A server move of the local player (a MoveActorDelta with a force bit, as a piston's push): the client moves it there
+// over three ticks (MovementInterpolation::setInterpolationTargets). While a target the server marked to be completed
+// is still moving, a new one that is not so marked waits queued.
+export function setInterpolationTarget (entity: Player, target: Vec3Like, mustBeCompleted: boolean): void {
+  const st = stateOf(entity)
+  const current = st.interpolation
+  if (!mustBeCompleted && current && current.mustBeCompleted && current.steps !== 0) {
+    current.queued = { x: f(target.x), y: f(target.y), z: f(target.z), steps: 3 }
+    return
+  }
+  st.interpolation = { x: f(target.x), y: f(target.y), z: f(target.z), steps: 3, mustBeCompleted }
+}
+
 // A movement correction: the eye position, the velocity and the ground flag.
 export interface MoveCorrection {
   // the eye position, the velocity and the ground flag the server says the player had
@@ -91,16 +104,22 @@ export interface ActorFlags {
   pushTowardsClosestSpace?: boolean | undefined
   // the riptide spin
   spinning?: boolean | undefined
+  // the scaffolding and powder snow flags the player senses after each move (tick/climb.ts senseClimbers)
+  inScaffolding?: boolean | undefined
+  overScaffolding?: boolean | undefined
+  inAscendableBlock?: boolean | undefined
+  overDescendableBlock?: boolean | undefined
   // the box height the server sent with a pose
   height?: number | undefined
 }
 
 // The actor flags a server restates.
-export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding', 'crawling', 'pushTowardsClosestSpace', 'spinning'] as const
+export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding', 'crawling', 'pushTowardsClosestSpace', 'spinning', 'inScaffolding', 'overScaffolding', 'inAscendableBlock', 'overDescendableBlock'] as const
 
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
-// `aroundHalfWidth` (before 1.20.40) a new height also rebuilds the box around the position, that half width on x and
-// z; a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
+// `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client
+// sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`),
+// before that rebuilds it too.
 export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void {
   const st = stateOf(entity)
   for (const name of ACTOR_FLAG_NAMES) {

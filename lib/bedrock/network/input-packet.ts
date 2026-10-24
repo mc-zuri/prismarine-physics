@@ -2,6 +2,7 @@
 import { f } from '../math/float.ts'
 import { directionFromRotation, pitchOf, yawOf } from '../math/rotation.ts'
 import type { Player } from '../types.ts'
+import { isHorse } from '../vehicle/horse.ts'
 
 // The packet's input flags by bit number, in bedrock-protocol's names. Up to 1.26.20 the wire carries them as a
 // bitset, from 1.26.51 as the list of set bit numbers; the numbering is the same.
@@ -63,6 +64,7 @@ export function inputFlags (entity: Player, rules: InputRules = {}): Set<string>
     ascendBlock: keys?.ascendBlock,
     descendBlock: keys?.descendBlock,
     sneakToggleDown: keys?.sneakToggleDown,
+    persistSneak: keys?.persistSneak,
     jumpReleasedRaw: keys?.jumpReleased,
     jumpPressedRaw: keys?.jumpPressed,
     jumpCurrentRaw: keys?.jumpCurrent,
@@ -77,12 +79,21 @@ export function inputFlags (entity: Player, rules: InputRules = {}): Set<string>
     horizontalCollision: entity.isCollidedHorizontally,
     verticalCollision: entity.isCollidedVertically,
     blockBreakingDelayEnabled: true,
-    northJump: rules.northJump && keys?.jumpDown && !entity.isInWater && !entity.isInLava
+    northJump: rules.northJump && keys?.jumpDown && !entity.isInWater && !entity.isInLava,
+    // in the driver's seat of a boat the server moves, the left and right keys are the paddle buttons all the same
+    paddlingLeft: paddlesServerBoat(entity) && keys?.left,
+    paddlingRight: paddlesServerBoat(entity) && keys?.right
   }
   const flags = new Set<string>()
   for (const [name, value] of Object.entries(bits)) if (value) flags.add(name)
   for (const action of st.actions || []) flags.add(action)
   return flags
+}
+
+// Whether the player drives a boat the server moves (a boat it steers before the client simulated them, 1.26.10).
+function paddlesServerBoat (entity: Player): boolean {
+  const vehicle = entity.vehicle
+  return !!vehicle && !vehicle.predicted && (vehicle.kind === 'boat' || vehicle.kind === 'chest_boat') && vehicle.controlling !== false
 }
 
 const NO_INPUT = { move: { x: 0, z: 0 }, rawMove: { x: 0, z: 0 }, analog: { x: 0, z: 0 } }
@@ -109,10 +120,11 @@ export function buildPlayerAuthInput (entity: Player, eyeHeight = 1.620010018348
     // the collision flags stay the rider's own, as it last moved itself
     const packet = buildPlayerAuthInput({ ...entity, vehicle: undefined }, eyeHeight, rules)
     ;(packet.input_data as string[]).push('client_predicted_vehicle')
-    // the driver's left and right keys are the paddle buttons (forward paddles nothing)
+    // a boat's driver's left and right keys are the paddle buttons (forward paddles nothing); a horse has none
     const keys = entity.bedrock?.keys
-    if (keys?.left) (packet.input_data as string[]).push('paddling_left')
-    if (keys?.right) (packet.input_data as string[]).push('paddling_right')
+    const boat = !isHorse(vehicle.kind)
+    if (boat && keys?.left) (packet.input_data as string[]).push('paddling_left')
+    if (boat && keys?.right) (packet.input_data as string[]).push('paddling_right')
     return {
       ...packet,
       position: { x: f(vehicle.pos.x), y: f(vehicle.pos.y), z: f(vehicle.pos.z) },

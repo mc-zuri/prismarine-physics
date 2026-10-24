@@ -16,8 +16,8 @@ export const TRAVEL_INPUT_DAMP = f(0.98)
 
 // The key bits that are levels (held or not).
 export const LEVEL_KEYS = ['up', 'down', 'left', 'right', 'jumpDown', 'sneakDown', 'sprintDown', 'ascend', 'descend',
-  'changeHeight', 'wantUpSlow', 'wantDownSlow', 'ascendBlock', 'descendBlock', 'sneakToggleDown', 'upLeft', 'upRight',
-  'downLeft', 'downRight'] as const
+  'changeHeight', 'wantUpSlow', 'wantDownSlow', 'ascendBlock', 'descendBlock', 'sneakToggleDown', 'persistSneak', 'upLeft',
+  'upRight', 'downLeft', 'downRight'] as const
 // The jump and sneak edge bits: pressed this tick, released this tick, held.
 export const EDGE_KEYS = ['jumpPressed', 'jumpReleased', 'jumpCurrent', 'sneakPressed', 'sneakReleased', 'sneakCurrent'] as const
 
@@ -122,14 +122,15 @@ function precookedMove (move: Partial<XZ>): XZ {
   return { x, z }
 }
 
-// One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector), the
-// stick, and the derived flags.
+// One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector: a stick
+// off centre as it is, a stick's corner past unit length too; the move clamps it), the stick, and the derived flags.
 export function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose): CookedInput {
   const keys = readKeys(control, previousKeys)
   const stick = control.analogMoveVector
   const analog = stick ? { x: f(stick.x || 0), z: f(stick.z || 0) } : { x: 0, z: 0 }
-  const rawMove = direction(keys, analog)
-  const move = control.moveVector ? precookedMove(control.moveVector) : scaleMove(rawMove, keys, pose)
+  const direct = direction(keys, analog)
+  const rawMove = analog.x !== 0 || analog.z !== 0 ? analog : direct
+  const move = control.moveVector ? precookedMove(control.moveVector) : scaleMove(direct, keys, pose)
   return {
     keys,
     move,

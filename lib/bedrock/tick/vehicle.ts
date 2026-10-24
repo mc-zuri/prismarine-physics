@@ -15,6 +15,7 @@ import { applyLiquidFlow } from '../world/liquids.ts'
 import { blockAt, blockName } from '../world/blocks.ts'
 import { dragsDown } from '../world/bubble-columns.ts'
 import { capMoveSpeed, clampMoveLength } from './move.ts'
+import type { HorseState } from '../vehicle/horse.ts'
 
 // A vehicle the player rides: the server's entity, and when the player steers a boat, the boat's own state.
 export interface Vehicle {
@@ -36,6 +37,10 @@ export interface Vehicle {
   angularVelocity?: number | undefined
   // whether the player's client simulates it (a boat the player controls)
   predicted: boolean
+  // whether the rider sits in its controlling seat (undefined: it does)
+  controlling?: boolean | undefined
+  // its dismount is the server's alone (the does_server_auth_only_dismount actor flag)
+  serverAuthOnlyDismount?: boolean | undefined
   // where the rider sits, relative to the vehicle's position before its yaw
   seat: Vec3Like
   onGround?: boolean | undefined
@@ -44,6 +49,12 @@ export interface Vehicle {
   width?: number | undefined
   height?: number | undefined
   boat?: BoatState | undefined
+  // a horse's movement speed and jump strength (its attributes), whether it may leap (can_power_jump), and the state a
+  // horse the player steers keeps (vehicle/horse.ts)
+  movementSpeed?: number | undefined
+  jumpStrength?: number | undefined
+  canPowerJump?: boolean | undefined
+  horse?: HorseState | undefined
 }
 
 // A predicted boat's state between ticks.
@@ -163,6 +174,16 @@ function insideReach (box: Box): Box {
 export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
   const vehicle = entity.vehicle
   if (!vehicle) return
+  // a vehicle whose dismount is the server's alone (its does_server_auth_only_dismount flag: a happy ghast): the
+  // rider's own dismount only asks the server (the client-auth stop-riding view excludes it), and taken off by the server
+  // it is placed nowhere (ExitVehicleSystem refuses the vehicle): it stays where it sat
+  if (vehicle.serverAuthOnlyDismount) {
+    if (byRider) return
+    entity.vel.set(0, 0, 0)
+    entity.vehicle = undefined
+    if (entity.bedrock) entity.bedrock.aabb = undefined
+    return
+  }
   const seat = seatPosition(vehicle)
   const eye = f(ctx.settings.eyeHeight)
   const w = f(ctx.settings.playerHalfWidth)
@@ -171,9 +192,10 @@ export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
   const at = dismountPosition(ctx.world, vehicle, seat, riderBox, byRider)
   if (at.standing) entity.pos.set(at.x, at.y, at.z)
   else {
-    // no spot: the centre of the rider's own box (built where it was at the start of the last tick), its eye 0.001
-    // above the centre plus the eye height
-    const from = entity.bedrock?.seatedAt ?? entity.pos
+    // no spot: the centre of the rider's own box (in a vehicle the client simulates, built where it was at the start of
+    // the last tick; in one the server moves, where it was last seated), its eye 0.001 above the centre plus the eye
+    // height
+    const from = vehicle.predicted ? (entity.bedrock?.seatedAt ?? entity.pos) : entity.pos
     const box = { minX: f(from.x - w), minY: from.y, minZ: f(from.z - w), maxX: f(from.x + w), maxY: f(from.y + f(ctx.settings.playerHeight)), maxZ: f(from.z + w) }
     const centre = (min: number, max: number): number => f(f(f(max - min) * 0.5) + min)
     const eyeY = f(f(centre(box.minY, box.maxY) + eye) + f(0.001))
@@ -185,9 +207,11 @@ export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
   if (entity.bedrock) entity.bedrock.aabb = undefined
 }
 
-// Where the rider sits: the vehicle's position plus the seat, turned by the vehicle's yaw.
-export function seatPosition (vehicle: Vehicle): Vec3 {
-  const radians = f(vehicle.yaw * f(0.017453292))
+// Where the rider sits: the vehicle's position plus the seat, turned by the vehicle's yaw. `drawn`: where the client's
+// frames seat it, by the vehicle's drawn rotation, which for a boat is a quarter turn on from its yaw.
+export function seatPosition (vehicle: Vehicle, drawn = false): Vec3 {
+  const yaw = drawn && (vehicle.kind === 'boat' || vehicle.kind === 'chest_boat') ? f(vehicle.yaw + 90) : vehicle.yaw
+  const radians = f(yaw * f(0.017453292))
   const sin = f(Math.sin(radians))
   const cos = f(Math.cos(radians))
   const s = vehicle.seat

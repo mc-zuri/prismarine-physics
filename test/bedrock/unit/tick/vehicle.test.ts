@@ -178,6 +178,16 @@ describe('bedrock tick/vehicle', () => {
       assert.strictEqual(seated.predicted_vehicle, undefined)
     })
   })
+  it('leaves the dismount of a server-auth-only vehicle to the server, and placed nowhere when the server takes the rider off', () => {
+    const vehicle = { ...boat(), predicted: false, serverAuthOnlyDismount: true }
+    const asked = player([0.5, 1, 0.5], { vehicle, vel: new Vec3(0, 0, 0) })
+    dismount(ctx(FLAT), asked)
+    assert.strictEqual(asked.vehicle, vehicle, 'the own dismount only asks')
+    const taken = player([0.5, 1, 0.5], { vehicle, vel: new Vec3(0.1, 0, 0), bedrock: { aabb: {} } as any })
+    dismount(ctx(FLAT), taken, false)
+    assert.deepStrictEqual([taken.pos.x, taken.pos.y, taken.pos.z, taken.vel.x, taken.vehicle, taken.bedrock!.aabb], [0.5, 1, 0.5, 0, undefined, undefined])
+  })
+
   it('dismounts beside the seat, at rest, the box rebuilt; not riding, nothing', () => {
     const rider = player([0.5, 1, 0.5], { vehicle: boat(), vel: new Vec3(0.1, 0, 0), bedrock: { aabb: {} } as any })
     dismount(ctx(FLAT), rider)

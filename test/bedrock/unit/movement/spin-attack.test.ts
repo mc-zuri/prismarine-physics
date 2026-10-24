@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { paired } from '../../../../lib/bedrock/math/crt.ts'
 import { bounceOffHits, riptideImpulse, stepSpin, type SpinState } from '../../../../lib/bedrock/movement/spin-attack.ts'
 
 const f = Math.fround
@@ -17,6 +18,23 @@ describe('bedrock movement/spin-attack', () => {
       const length = Math.hypot(oblique.x, oblique.y, oblique.z)
       assert.ok(Math.abs(length - 1.5) < 1e-6)
       assert.ok(oblique.x < 0 && oblique.y > 0 && oblique.z > 0)
+    })
+
+    it('looks the yaw up by the degrees before 1.26.20 (a 1.21.132 launch)', () => {
+      const launch = { pitch: -29.998184204101562, yaw: -0.0164794921875, level: 3, onGround: false, bodyInWater: false, table: paired.table }
+      const byDegrees = riptideImpulse({ ...launch, yawByDegrees: true })
+      // the recorded velocity after the launch's water drag (0.8): x 0.00039805565, z 2.07847095
+      assert.deepStrictEqual([f(byDegrees.x * f(0.8)), f(byDegrees.z * f(0.8))], [0.00039805565029382706, 2.0784709453582764])
+      assert.notStrictEqual(riptideImpulse(launch).x, byDegrees.x, 'the radians index the sine a step further')
+    })
+
+    it('adds the cosine\'s quarter turn before the truncation and normalises by the reciprocal length before 1.26.20 (a steep 1.21.132 launch)', () => {
+      const launch = { pitch: -80.0553207397461, yaw: -0.0164794921875, level: 3, onGround: false, bodyInWater: false, table: paired.table, yawByDegrees: true }
+      const impulse = riptideImpulse(launch)
+      // the recorded velocity after the water drag: x 0.000079362413, z 0.41439542 (the cosine three steps from the
+      // quarter turn, not two); the rise one float32 step over the division's
+      assert.deepStrictEqual([f(impulse.x * f(0.80000001)), f(impulse.z * f(0.80000001))], [0.00007936241308925673, 0.41439542174339294])
+      assert.strictEqual(impulse.y, 2.954942226409912)
     })
 
     it('lifts a launch from the ground by 0.08, or rescales it in water with the head out', () => {

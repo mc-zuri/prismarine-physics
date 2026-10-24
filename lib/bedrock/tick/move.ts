@@ -85,7 +85,7 @@ export function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const report: SweepReport = { totalClip: 0 }
   const aabb = st.aabb!
   const limit = moveDepenetrationLimit(ctx.world, aabb, bits)
-  tick.applied = moveWithCollisions(ctx.world, aabb.clone(), tick.requested, !!entity.onGround, ctx.settings.stepHeight, !!st.input!.sneaking, limit, report, { leatherBoots: !!entity.leatherBoots, fallDistance: st.fallDistance || 0 })
+  tick.applied = moveWithCollisions(ctx.world, aabb.clone(), tick.requested, !!entity.onGround, ctx.settings.stepHeight, !!st.descendThroughBlock, limit, report, { leatherBoots: !!entity.leatherBoots, fallDistance: st.fallDistance || 0 }, { client: ctx.clientStep, flying: tick.flying })
   // (before 1.17.0 the input reports the height a step slides up to: the step's tick the height before it, each tick
   // after 0.4 of what was left below, without end (the input packet subtracts it); from 1.17.0 to 1.20.70 the input
   // of a tick that stepped reports the height the tick started from)
@@ -98,7 +98,7 @@ export function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   tick.penetrated = report.totalClip >= PENETRATION_EPSILON
   st.depenetrationBits = updateDepenetrationBits(bits, !!st.pushTowardsClosestSpace, tick.penetrated)
   tick.moveShapes = report.shapes!
-  applyMovementToBox(entity, tick.applied)
+  applyMovementToBox(entity, tick.applied, report.steppedBox)
 }
 
 // The vertical velocity a landing (not sneaking) leaves: the fall speed times the landed-on block's restitution. From

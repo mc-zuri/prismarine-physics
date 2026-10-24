@@ -203,3 +203,18 @@ export function applyPoseActions (st: BedrockState, actions: ReadonlySet<string>
 export function poseChanged (actions: ReadonlySet<string>): boolean {
   return POSE_ACTIONS.some(action => actions.has(action))
 }
+
+// The camera's eye offset below the standing eye (1.62001): each tick it eases half way toward the pose's -- the eye of
+// the swim, crawl, glide or spin pose at 0.4, the sneak's 0.35 lower than standing. The head (the breathing point) is
+// the standing eye less the offset as it stood a tick before.
+const STANDING_EYE = f(1.62001)
+const HORIZONTAL_POSE_EYE = f(0.40000001)
+const SNEAK_EYE_DROP = f(0.35)
+export function eyeOffsetTarget (horizontal: boolean, sneaking: boolean): number {
+  const eye = horizontal ? HORIZONTAL_POSE_EYE : sneaking ? f(STANDING_EYE - SNEAK_EYE_DROP) : STANDING_EYE
+  return f(STANDING_EYE - eye)
+}
+
+export function stepEyeOffset (offset: number, target: number): number {
+  return f(f(f(target - offset) * 0.5) + offset)
+}

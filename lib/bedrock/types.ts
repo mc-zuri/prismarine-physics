@@ -35,6 +35,8 @@ export interface World {
   solidEntityBoxes? (query: BoxLike): BoxLike[]
   // whether a dolphin is in a box (Dolphin's Grace)
   dolphinsNear? (query: BoxLike): boolean
+  // the progress (0 to 1) of the piston block actor at a cell, where the world knows one
+  pistonProgress? (x: number, y: number, z: number): number | undefined
 }
 
 // The raw key bits beyond mineflayer's booleans, and the six jump / sneak edge bits (derived from the key levels when
@@ -55,6 +57,8 @@ export interface RawKeys {
   ascendBlock?: boolean
   descendBlock?: boolean
   sneakToggleDown?: boolean
+  // the persistent sneak a gamepad or touch control scheme holds (the input's persist_sneak)
+  persistSneak?: boolean
   upLeft?: boolean
   upRight?: boolean
   downLeft?: boolean
@@ -116,6 +120,11 @@ export interface BedrockState {
   stepSlide?: number | undefined
   // before 1.17.0: an auto jump taken by a sliding step, the player off the ground after the tick's move
   slideJump?: boolean | undefined
+  // from 1.21.0: the auto jump the last move asked for, the next tick's jump
+  autoJumpNext?: boolean | undefined
+  // from 1.21.0: auto jumping in water or lava this tick (a held jump), and the ticks it holds on for once started
+  autoJumpingInWater?: boolean | undefined
+  autoJumpInWaterHold?: number | undefined
   // the sprint the client's own decision left last tick
   decidedSprinting?: boolean | undefined
   // the box's height, and the position it was last built or moved to (a position that differs means something
@@ -161,10 +170,24 @@ export interface BedrockState {
   // the jumping flag of the previous tick, and whether jump was held
   jumpingFlag?: boolean | undefined
   jumpHeld?: boolean | undefined
+  // a ridden horse's jump charge: the ticks it has been held (negative: counting back up after one was let go) and the
+  // charge (vehicle/horse.ts)
+  jumpRidingTicks?: number | undefined
+  jumpRidingScale?: number | undefined
 
   // the swim pose amount (0..1), the eye under water, the look direction of the tick
   poseAmount?: number | undefined
+  // a server move of the player being interpolated (tick/begin.ts stepInterpolation): the eye position it moves to, the
+  // ticks left, whether it must complete before another replaces it, and the one queued behind it
+  interpolation?: { x: number, y: number, z: number, steps: number, mustBeCompleted: boolean, queued?: { x: number, y: number, z: number, steps: number } | undefined } | undefined
+  // the cells whose farmland or mud was replaced since the last tick (tick/begin.ts liftOutOfReplacedBlocks)
+  replacedBlocks?: Vec3Like[] | undefined
+  // the sneak factor the next tick's input scales by (Swift Sneak's once the player sneaks or crawls)
+  sneakingFactor?: number | undefined
   headInWater?: boolean | undefined
+  // the camera's eye offset below the standing eye, and its value a tick before (the head is read from that one)
+  eyeOffset?: number | undefined
+  eyeOffsetPrev?: number | undefined
   // how far the player has fallen since it last stood, swam, climbed or flew
   fallDistance?: number | undefined
   // the ticks until the next look for dolphins, and the boost one gave (ticks left; -1 without end)
@@ -177,6 +200,14 @@ export interface BedrockState {
 
   climbable?: ClimbableKind | null | undefined
   scaffoldDescend?: boolean | undefined
+  // the scaffolding and powder snow flags the client senses after each move (and the server restates): scaffolding in
+  // the feet's layer and the layer below, a block it can climb by jumping in the same two layers; and its descent
+  // through the block below on the sneak key
+  inScaffolding?: boolean | undefined
+  overScaffolding?: boolean | undefined
+  inAscendableBlock?: boolean | undefined
+  overDescendableBlock?: boolean | undefined
+  descendThroughBlock?: boolean | undefined
   wasInWater?: boolean | undefined
   wasInLava?: boolean | undefined
   // a teleport was handled since the last tick
@@ -359,6 +390,11 @@ export interface Ctx {
   slideHoldsJump?: boolean | undefined
   // before 1.16.220: the sprint jump's cosine is indexed by the degrees, as its sine is
   jumpCosineByDegrees?: boolean | undefined
+  // before 1.26.20: the riptide launch's yaw sine and cosine are indexed by the degrees (its pitch's by the radians)
+  riptideYawByDegrees?: boolean | undefined
+  // before 1.26.20: the fast-math glide (a division by the horizontal length taken as a product with its reciprocal,
+  // the lift's pull folded to lift x (0.75 x gravity) - gravity)
+  glideFastMath?: boolean | undefined
   // 1.21.80: a swimmer's sprint also stops when the move no longer holds it
   swimSprintStopsOnMove?: boolean | undefined
   // 1.21.60: running into a wall does not stop the sprint
@@ -373,5 +409,7 @@ export interface Ctx {
   sneakProbeUnshrunk?: boolean | undefined
   // before 1.19.10: bubble columns push the vertical velocity before the move (applyLegacyBubbleColumns)
   bubblesBeforeMove?: boolean | undefined
+  // from 1.21.130: the client's step (movement/auto-step.ts clientStep)
+  clientStep?: boolean | undefined
   world: World
 }

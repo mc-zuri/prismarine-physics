@@ -8,7 +8,8 @@ import type { TickState } from './state.ts'
 // A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide
 // impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports
 // hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out.
-export function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array): void {
+// `yawByDegrees`: before 1.26.20 the launch's yaw is looked up by the degrees.
+export function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array, yawByDegrees = false): void {
   const st = entity.bedrock
   const level = entity.riptideLaunch
   const hits = entity.spinHits || 0
@@ -22,7 +23,8 @@ export function spinAttack (entity: Simulated, tick: TickState, table?: Float32A
         level: level!,
         onGround: tick.startedOnGround,
         bodyInWater: !!entity.isInWater && !st.headInWater,
-        table
+        table,
+        yawByDegrees
       })
       entity.vel.set(f(entity.vel.x + impulse.x), f(entity.vel.y + impulse.y), f(entity.vel.z + impulse.z))
     }

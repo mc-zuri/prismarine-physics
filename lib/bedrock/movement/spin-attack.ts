@@ -1,7 +1,7 @@
 // The riptide spin attack: releasing a charged riptide trident launches the player along its look, in the horizontal
 // pose, until it hits something, runs into a wall, lands or runs out of time.
 import { f } from '../math/float.ts'
-import { DEG_TO_RAD, tableCosRad, tableSinRad } from '../math/rotation.ts'
+import { DEG_TO_RAD, tableCosFoldedDeg, tableCosRad, tableSinDeg, tableSinRad } from '../math/rotation.ts'
 import type { Vec3Like } from '../types.ts'
 
 // On the ground, the launch's rise in water is undone from the water drag and scaled by the air's, and out of water
@@ -25,6 +25,10 @@ export interface LaunchFacts {
   bodyInWater: boolean
   // the build's sine table
   table?: Float32Array | undefined
+  // the yaw's sine and cosine looked up by the degrees (before 1.26.20), not the radians: the fast-math builds fold the
+  // two scale factors into one (the cosine still adds its quarter turn before the truncation), and they normalise the
+  // look by the reciprocal of its length
+  yawByDegrees?: boolean | undefined
 }
 
 // The velocity a launch adds: the normalised look direction times (level + 1) * 0.75, its rise adjusted on the
@@ -34,14 +38,15 @@ export function riptideImpulse (facts: LaunchFacts): Vec3Like {
   const y = f(facts.yaw * DEG_TO_RAD)
   const sp = tableSinRad(p, facts.table)
   const cp = tableCosRad(p, facts.table)
-  const sy = tableSinRad(y, facts.table)
-  const cy = tableCosRad(y, facts.table)
+  const sy = facts.yawByDegrees ? tableSinDeg(facts.yaw, facts.table) : tableSinRad(y, facts.table)
+  const cy = facts.yawByDegrees ? tableCosFoldedDeg(facts.yaw, facts.table) : tableCosRad(y, facts.table)
   const lx = f(-sy * cp)
   const lz = f(cy * cp)
   const length = f(Math.sqrt(f(f(lz * lz) + f(f(sp * sp) + f(lx * lx)))))
-  const nx = f(lx / length)
-  const ny = f(-sp / length)
-  const nz = f(lz / length)
+  const inverse = f(1 / length)
+  const nx = facts.yawByDegrees ? f(lx * inverse) : f(lx / length)
+  const ny = facts.yawByDegrees ? f(-sp * inverse) : f(-sp / length)
+  const nz = facts.yawByDegrees ? f(lz * inverse) : f(lz / length)
   const speed = f(f(f(facts.level + 1) * 0.25) * 3)
   const impulse = { x: f(speed * nx), y: f(speed * ny), z: f(speed * nz) }
   if (facts.onGround) impulse.y = facts.bodyInWater ? f(f(impulse.y / WATER_DRAG) * AIR_DRAG) : f(impulse.y + GROUND_LIFT)

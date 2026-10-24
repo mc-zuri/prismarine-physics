@@ -6,9 +6,9 @@ import { blockName } from '../world/blocks.ts'
 
 // A liquid's rise (jump held) and a water sink (sneak held), per tick.
 const FLUID_BUOYANCY = f(0.04)
-// A jump from a honey block, or from a climbable, reaches 0.6 of the height.
+// A jump from a honey block reaches 0.6 of the height (the one block that prevents jumping: a ladder or vine does not).
 const REDUCED_JUMP = f(0.60000002)
-const JUMP_REDUCING_BLOCKS = new Set(['honey_block', 'ladder', 'vine', 'cave_vines', 'twisting_vines', 'weeping_vines'])
+const JUMP_REDUCING_BLOCKS = new Set(['honey_block'])
 // The climb speed on ladders and vines.
 export const LADDER_CLIMB_SPEED = f(0.2)
 // The climb and descend speed in scaffolding.
@@ -25,9 +25,12 @@ export function waterSink (y: number, { down, downSlow, flying }: { down?: boole
   return f(f(y) + f(-0.04))
 }
 
-// Whether a jump from these blocks (the one at the feet and the one below) is reduced.
-export function jumpReduced (feet: Block | null | undefined, below: Block | null | undefined): boolean {
-  return JUMP_REDUCING_BLOCKS.has(blockName(feet)) || JUMP_REDUCING_BLOCKS.has(blockName(below))
+// Whether a jump from these blocks is reduced: the block at the feet, or -- with the feet on the floor of their cell, or
+// in a carpet -- the block below.
+export function jumpReduced (feet: Block | null | undefined, below: Block | null | undefined, feetOnCellFloor = true): boolean {
+  if (JUMP_REDUCING_BLOCKS.has(blockName(feet))) return true
+  if (!feetOnCellFloor && !blockName(feet).endsWith('carpet')) return false
+  return JUMP_REDUCING_BLOCKS.has(blockName(below))
 }
 
 // The jump impulse: 0.42 plus 0.1 per Jump Boost level, times 0.6 when reduced.

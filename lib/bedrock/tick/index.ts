@@ -11,15 +11,16 @@ import { collisionBoxes } from '../world/blocks.ts'
 import { slowdownBlocksIn } from '../world/slowdown-blocks.ts'
 import { bubbleColumns, honeyBlocks, legacyBubbleColumns, pendingStandOn, standOnSticky, velocityAfterMove } from './after-move.ts'
 import { beginTick } from './begin.ts'
-import { climbBeforeMove, climbOnPush, climbOutOfLiquid } from './climb.ts'
+import { climbBeforeMove, climbOnPush, climbOutOfLiquid, senseClimbers } from './climb.ts'
 import { dolphinBoost, tickMovementEffects } from './dolphin.ts'
-import { decidePose, decideSprint, readInput } from './intent.ts'
+import { decidePose, decideRiderSprint, decideSprint, readInput } from './intent.ts'
 import { requestMove, settleCollisions, slowDown, sweepMove } from './move.ts'
 import type { TickState } from './state.ts'
 import { spinAttack } from './spin.ts'
 import { takePose } from './take-pose.ts'
-import { autoJump, flightControls, glideTick, isGliding, jump, travel, useFirework } from './travel.ts'
+import { autoJump, autoJumpInWater, checkNeedAutoJump, flightControls, glideTick, isGliding, jump, travel, useFirework } from './travel.ts'
 import { seatPosition, simulateBoat } from './vehicle.ts'
+import { isHorse, riderSeat, simulateHorse } from '../vehicle/horse.ts'
 
 // The fall distance after the move, with the water sensed on the moved box.
 function trackFall (ctx: Ctx, entity: Simulated, tick: TickState): void {
@@ -58,6 +59,8 @@ function insideBlocks (ctx: Ctx, entity: Simulated): void {
 // them (the blocks' boxes only).
 function moveTowardsClosestSpace (ctx: Ctx, entity: Simulated, tick: TickState): void {
   if (!tick.penetrated || !entity.bedrock.pushTowardsClosestSpace) return
+  // (nor while a server move is still interpolating: a piston's push carries the player into its arm)
+  if (entity.bedrock.interpolation && entity.bedrock.interpolation.steps !== 0) return
   const box = entity.bedrock.aabb!
   pushTowardsClosestSpace(box, collisionBoxes({ getBlock: ctx.world.getBlock.bind(ctx.world) }, closestSpaceReach(box)), entity.vel)
 }
@@ -67,6 +70,7 @@ function moveTowardsClosestSpace (ctx: Ctx, entity: Simulated, tick: TickState):
 function endTeleportTick (ctx: Ctx, entity: Simulated): void {
   entity.jumpQueued = false
   insideBlocks(ctx, entity)
+  senseClimbers(ctx, entity)
   endInput(entity)
 }
 
@@ -75,7 +79,7 @@ function travelPhase (ctx: Ctx, entity: Simulated, tick: TickState): boolean {
   useFirework(entity)
   tick.gliding = isGliding(entity)
   if (tick.gliding && !tick.teleported) {
-    glideTick(entity, ctx.trig.table)
+    glideTick(entity, ctx.trig.table, !!ctx.glideFastMath)
   } else {
     entity.fireworkRocketDuration = 0
     if (tick.flyIntent) flightControls(ctx, entity)
@@ -90,17 +94,19 @@ function travelPhase (ctx: Ctx, entity: Simulated, tick: TickState): boolean {
   return true
 }
 
-// A tick in a vehicle: the rider's input steers a boat it controls (as the client predicts it), and the rider sits in
-// its seat; it neither walks nor collides itself.
+// A tick in a vehicle: the rider's input steers a boat or horse it controls (as the client predicts it), and the rider
+// sits in its seat; it neither walks nor collides itself.
 function rideTick (ctx: Ctx, entity: Simulated): void {
   const vehicle = entity.vehicle!
+  decideRiderSprint(ctx, entity)
   // where the rider was at the start of the tick: its box stands there until the next
   entity.bedrock.seatedAt = { x: entity.pos.x, y: entity.pos.y, z: entity.pos.z }
   // on the first tick ridden the rider's input has not reached the boat yet: its paddles row with nothing pressed (each
   // still pulling half its last force)
   const input = entity.bedrock.riding ? { move: entity.bedrock.input!.move, up: !!entity.bedrock.keys!.up } : { move: entity.bedrock.input!.move, up: false, rowing: [false, false] as [boolean, boolean] }
-  if (vehicle.predicted) simulateBoat(ctx, vehicle, input, bigWaveRoll(entity))
-  const seat = seatPosition(vehicle)
+  if (vehicle.predicted && isHorse(vehicle.kind)) simulateHorse(ctx, vehicle, entity)
+  else if (vehicle.predicted) simulateBoat(ctx, vehicle, input, bigWaveRoll(entity))
+  const seat = riderSeat(vehicle, seatPosition(vehicle, true), ctx.trig.table)
   entity.pos.set(seat.x, f(seat.y - f(ctx.settings.eyeHeight)), seat.z)
   // the first tick ridden still reports the velocity the rider had; it stops from the next
   if (entity.bedrock.riding) entity.vel.set(0, 0, 0)
@@ -126,7 +132,11 @@ function bigWaveRoll (entity: Simulated): (() => number) | undefined {
 // Simulates one tick of the player in place and returns it.
 export function simulatePlayer (ctx: Ctx, player: Player): Player {
   const { tick, entity } = beginTick(ctx, player)
+  const lastMove = entity.bedrock.input?.move ?? { x: 0, z: 0 }
   readInput(entity, tick)
+  if (!ctx.autoJumpAnyStep) autoJumpInWater(ctx, entity, tick, lastMove)
+  // (the auto jump the last move asked for is this tick's: taken by readInput; a tick that does not move asks for none)
+  entity.bedrock.autoJumpNext = false
   if (entity.vehicle) {
     entity.bedrock.actions = new Set()
     rideTick(ctx, entity)
@@ -134,7 +144,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   }
   entity.bedrock.riding = false
   const sprint = decideSprint(ctx, entity, tick)
-  spinAttack(entity, tick, ctx.trig.table)
+  spinAttack(entity, tick, ctx.trig.table, !!ctx.riptideYawByDegrees)
   decidePose(ctx, entity, tick, sprint)
   dolphinBoost(ctx, entity, tick)
   climbBeforeMove(ctx, entity, tick)
@@ -155,10 +165,11 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   legacyBubbleColumns(ctx, entity)
   slowDown(ctx, entity, tick)
   requestMove(ctx, entity, tick)
-  if (autoJump(ctx, entity, tick, startVelocity)) requestMove(ctx, entity, tick)
+  if (ctx.autoJumpAnyStep && autoJump(ctx, entity, tick, startVelocity)) requestMove(ctx, entity, tick)
   sweepMove(ctx, entity, tick)
   settleCollisions(ctx, entity, tick)
   trackFall(ctx, entity, tick)
+  senseClimbers(ctx, entity)
 
   tick.autoClimb = climbOnPush(ctx, entity)
   velocityAfterMove(ctx, entity, tick)
@@ -170,5 +181,6 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   endInput(entity)
   standOnSticky(ctx, entity, tick)
   tickMovementEffects(entity)
+  if (!ctx.autoJumpAnyStep) entity.bedrock.autoJumpNext = checkNeedAutoJump(ctx, entity)
   return entity
 }

@@ -14,7 +14,7 @@
 import { f } from '../math/float.ts'
 import { GLIDE_BOOST_RATE } from '../movement/movement-effects.ts'
 import type { Control, Player, World } from '../types.ts'
-import { ACTOR_FLAG_NAMES, MoveMode, type ActorFlags, type MoveCorrection, type Teleport } from './corrections.ts'
+import { ACTOR_FLAG_NAMES, MoveMode, setInterpolationTarget, type ActorFlags, type MoveCorrection, type Teleport } from './corrections.ts'
 import { sanitizeHistorySize } from './history.ts'
 import { BedrockRewind, type Frame } from './rewind.ts'
 
@@ -121,6 +121,8 @@ export class BedrockSession {
   // the mob effects the server sent, by the level field they set
   effects = new Map<EffectField, EffectEvent[]>()
   pendingAttribute: { attribute: StampedAttribute } | null = null
+  // the last position the server moved the local player to (MoveActorDelta's axes it left out)
+  lastServerMove: { x?: number | undefined, y?: number | undefined, z?: number | undefined } | undefined
 
   constructor ({ physics, world, history = 16, step }: { physics: SessionPhysics, world: World, history?: number, step?: (state: Player, frame: TickFrame) => void }) {
     this.physics = physics
@@ -284,10 +286,11 @@ export class BedrockSession {
   }
 
   // A movement attribute: installed on the player and on the history frames from its tick, so a later correction
-  // re-simulates with it. It does not re-simulate itself; a sprint the player started after its tick keeps the boost.
+  // re-simulates with it. It does not re-simulate itself: the client's update replaces the attribute's modifiers with
+  // the packet's, so a sprint the player started after its tick loses the boost the packet does not carry (Soul Speed
+  // leaving under a sprint: the physics_features recordings of 1.21.132 and 1.26.51).
   movementAttribute (state: Player, attribute: StampedAttribute): void {
-    const sprintStartedSince = [...this.rewind.snapshots].some(([tick, frame]) => tick > attribute.tick && !!frame.bedrock?.actions?.has('startSprinting'))
-    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, sprintStartedSince, inferBase: !!attribute.inferBase })
+    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, inferBase: !!attribute.inferBase })
     const key = this.physics.movementSpeedAttribute
     const walk = state.attributes![key]
     for (const [tick, frame] of this.rewind.snapshots) {
@@ -318,11 +321,12 @@ export class BedrockSession {
 
   // Whether a correction is filed: one stamped before the history is refused, one that agrees with the frame of its
   // tick (the ground flag, and the position and velocity within 1e-5 squared) is dropped, and one with no frame is
-  // filed.
-  correctionFiles (correction: StampedCorrection): boolean {
+  // filed. One for the tick just simulated, whose next frame the client has not taken yet, is compared with the `live`
+  // player instead: what the packets since that tick changed counts (a dimension change's move).
+  correctionFiles (correction: StampedCorrection, live?: Player): boolean {
     const oldest = Math.max(this.rewind.oldest, this.rewind.current - this.rewind.history + 1)
     if (correction.tick < oldest) return false
-    const frame = this.rewind.snapshots.get(correction.tick)
+    const frame = live && correction.tick >= this.rewind.current - 1 ? live : this.rewind.snapshots.get(correction.tick)
     if (!frame) return true
     const eye = f(this.eyeHeight)
     const position = { x: f(correction.x), y: f(f(correction.y) - eye), z: f(correction.z) }
@@ -349,12 +353,29 @@ export class BedrockSession {
         this.schedule(state => this.teleport(state, this.rewind.current, teleport))
         return true
       }
+      case 'move_entity_delta': {
+        if (!sameId(params.runtime_entity_id, this.localRuntimeId)) return false
+        // (the axes it leaves out are the last ones the server sent; the local player follows it only when it carries a
+        // force bit, 7 or 8, and bit 9 marks the move to be completed)
+        const header = typeof params.flags === 'number' ? params.flags : Number(params.flags?._value ?? 0)
+        const axis = (bit: number, value: unknown, last: number | undefined): number | undefined => (header & (1 << bit)) !== 0 && typeof value === 'number' ? value : last
+        const last = this.lastServerMove
+        const merged = { x: axis(0, params.x, last?.x), y: axis(1, params.y, last?.y), z: axis(2, params.z, last?.z) }
+        this.lastServerMove = merged
+        if ((header & 0x180) === 0) return true
+        const mustBeCompleted = (header & 0x200) !== 0
+        this.schedule(state => {
+          const eye = f(f(this.eyeHeight) + state.pos.y)
+          setInterpolationTarget(state, { x: merged.x ?? state.pos.x, y: merged.y ?? eye, z: merged.z ?? state.pos.z }, mustBeCompleted)
+        })
+        return true
+      }
       case 'correct_player_move_prediction': {
         const vehicle = params.prediction_type === 'vehicle' || params.prediction_type === 1
         if (!vehicle && params.prediction_type !== undefined && params.prediction_type !== 'player' && params.prediction_type !== 0) return false
         const correction: StampedCorrection = { tick: Number(params.tick), x: params.position.x, y: params.position.y, z: params.position.z, dx: params.delta.x, dy: params.delta.y, dz: params.delta.z, onGround: !!params.on_ground }
         if (vehicle) this.schedule(state => { if (this.vehicleCorrectionFiles(state, correction)) this.correctVehicle(state, correction) })
-        else this.schedule(state => { if (this.correctionFiles(correction)) this.correct(state, correction) })
+        else this.schedule(state => { if (this.correctionFiles(correction, state)) this.correct(state, correction) })
         return true
       }
       case 'set_entity_motion': {
@@ -421,12 +442,19 @@ export function movementAttribute (params: Record<string, any>): StampedAttribut
 }
 
 const FLAGS_WORD = ['sneaking', 'sprinting', 'gliding', 'swimming', 'spinning'] as const
-const EXTENDED_FLAGS_WORD = ['crawling', 'pushTowardsClosestSpace'] as const
+const EXTENDED_FLAGS_WORD = ['crawling', 'pushTowardsClosestSpace', 'inScaffolding', 'overScaffolding', 'inAscendableBlock', 'overDescendableBlock'] as const
 // The flags' names in a decoded flags word.
-const WIRE_NAMES: Readonly<Record<string, string>> = { pushTowardsClosestSpace: 'push_towards_closest_space', spinning: 'spin_attack' }
+const WIRE_NAMES: Readonly<Record<string, string>> = {
+  pushTowardsClosestSpace: 'push_towards_closest_space',
+  spinning: 'spin_attack',
+  inScaffolding: 'in_scaffolding',
+  overScaffolding: 'over_scaffolding',
+  inAscendableBlock: 'in_ascendable_block',
+  overDescendableBlock: 'over_descendable_block'
+}
 // The extended word's bits: where a decoded word carries its raw value, the flags are read from it (a decoder's names
 // for this word can be a bit off).
-const EXTENDED_BITS: Readonly<Record<string, number>> = { crawling: 50, pushTowardsClosestSpace: 45 }
+const EXTENDED_BITS: Readonly<Record<string, number>> = { crawling: 50, pushTowardsClosestSpace: 45, inScaffolding: 5, overScaffolding: 6, inAscendableBlock: 35, overDescendableBlock: 36 }
 
 // The raw 64-bit word of a decoded flags word, where it carries one.
 function rawWord (value: unknown): bigint | undefined {

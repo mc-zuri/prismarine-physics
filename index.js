@@ -3544,6 +3544,6 @@ class PlayerState {
 // The Bedrock classes load with the engine on first use, so requiring the package for Java needs neither the engine
 // nor the Node.js it runs on.
 module.exports = { Physics, PlayerState }
-for (const name of ['BedrockRewind', 'BedrockSession']) {
+for (const name of ['BedrockRewind', 'BedrockSession', 'PredictedMovement']) {
   Object.defineProperty(module.exports, name, { enumerable: true, get: () => bedrock()[name] })
 }

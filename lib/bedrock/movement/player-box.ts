@@ -30,10 +30,10 @@ export function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): bool
   return !!(st && st.anchor && st.anchor.x === pos.x && st.anchor.y === pos.y && st.anchor.z === pos.z)
 }
 
-// The box at `height`: resized around its centre on a pose change (the feet stay, x and z re-derived in float32; before
-// 1.20.40 only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next
-// tick, `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's
-// state.
+// The box at `height`: resized around the position on a pose change (the feet stay, x and z rebuilt in float32 from
+// the position, not the box's centre, which a box rebuilt around a position can miss by a float32 step; before 1.20.40
+// only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next tick,
+// `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's state.
 export function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState {
   const st = entity.bedrock
   const pos = entity.pos
@@ -53,12 +53,10 @@ export function ensureBox (entity: Player, height: number, halfWidth: number, he
       st.recentrePending = recentreLate
     } else if (st.height !== height) {
       const aabb = st.aabb!
-      const cx = f((aabb.minX + aabb.maxX) * 0.5)
-      const cz = f((aabb.minZ + aabb.maxZ) * 0.5)
-      aabb.minX = f(cx - w)
-      aabb.maxX = f(cx + w)
-      aabb.minZ = f(cz - w)
-      aabb.maxZ = f(cz + w)
+      aabb.minX = f(pos.x - w)
+      aabb.maxX = f(pos.x + w)
+      aabb.minZ = f(pos.z - w)
+      aabb.maxZ = f(pos.z + w)
       aabb.maxY = f(aabb.minY + f(height))
       st.height = height
       pos.x = f((aabb.minX + aabb.maxX) * 0.5)
@@ -82,23 +80,24 @@ export function dropBox (st: BedrockState): void {
 
 // Moves the box by the applied movement (each axis that moved) and the position with it: the feet are the box's
 // floor, and x and z its centre even on an axis that did not move (a box rebuilt around a position, as after a
-// teleport, can centre a float32 step off it).
-export function applyMovementToBox (entity: Player, applied: Vec3Like): void {
+// teleport, can centre a float32 step off it). `moved`, where given, is the box the move left (the client's step sets
+// the box its sweeps took, not one moved by the sum of their parts).
+export function applyMovementToBox (entity: Player, applied: Vec3Like, moved?: BoxLike): void {
   const st = entity.bedrock!
   const aabb = st.aabb!
   const pos = entity.pos
   if (applied.x !== 0) {
-    aabb.minX = f(aabb.minX + applied.x)
-    aabb.maxX = f(aabb.maxX + applied.x)
+    aabb.minX = moved ? moved.minX : f(aabb.minX + applied.x)
+    aabb.maxX = moved ? moved.maxX : f(aabb.maxX + applied.x)
   }
   if (applied.y !== 0) {
-    aabb.minY = f(aabb.minY + applied.y)
-    aabb.maxY = f(aabb.maxY + applied.y)
+    aabb.minY = moved ? moved.minY : f(aabb.minY + applied.y)
+    aabb.maxY = moved ? moved.maxY : f(aabb.maxY + applied.y)
     pos.y = aabb.minY
   }
   if (applied.z !== 0) {
-    aabb.minZ = f(aabb.minZ + applied.z)
-    aabb.maxZ = f(aabb.maxZ + applied.z)
+    aabb.minZ = moved ? moved.minZ : f(aabb.minZ + applied.z)
+    aabb.maxZ = moved ? moved.maxZ : f(aabb.maxZ + applied.z)
   }
   pos.x = f((aabb.minX + aabb.maxX) * 0.5)
   pos.z = f((aabb.minZ + aabb.maxZ) * 0.5)

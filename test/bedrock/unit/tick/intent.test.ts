@@ -76,6 +76,12 @@ describe('bedrock tick/intent', () => {
     assert.deepStrictEqual(poseRoom(open.c, open.entity), { stand: true, sneak: true, crawl: true })
   })
 
+  it('probes the room among the blocks only: a boat over the head does not make the player sneak', () => {
+    const world = { ...FLAT, getBlock: FLAT.getBlock.bind(FLAT), solidEntityBoxes: () => [{ minX: -0.2, minY: 1.6, minZ: -0.2, maxX: 1.2, maxY: 2.05, maxZ: 1.2 }] } as unknown as World
+    const under = start(world, player())
+    assert.deepStrictEqual(poseRoom(under.c, under.entity), { stand: true, sneak: true, crawl: true })
+  })
+
   it('toggles flying on a double jump and starts a glide in the air', () => {
     const flyer = start(FLAT, player(undefined, { mayFly: true, control: { jump: true }, bedrock: { jumpTriggerTime: 4, flyTriggerSource: 1 } }))
     decideSprint(flyer.c, flyer.entity, flyer.tick)

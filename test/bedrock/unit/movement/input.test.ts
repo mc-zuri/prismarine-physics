@@ -83,6 +83,21 @@ describe('bedrock movement/input', () => {
     assert.deepStrictEqual([descend.sneaking, descend.jumping, descend.wantUp, descend.wantDown], [true, false, true, true])
   })
 
+  it('reports a stick as its raw move as it is, a corner past unit length too, and moves by it clamped', () => {
+    const corner = cook({ analogMoveVector: { x: -1, z: f(0.20350751) } }, undefined, {})
+    assert.deepStrictEqual(corner.rawMove, { x: -1, z: f(0.20350751) })
+    const length = f(Math.sqrt(f(f(f(0.20350751) * f(0.20350751)) + 1)))
+    assert.deepStrictEqual(corner.move, { x: f(-1 / length), z: f(f(0.20350751) / length) })
+    const inside = cook({ analogMoveVector: { x: f(-0.25892928), z: 0 } }, undefined, {})
+    assert.deepStrictEqual([inside.rawMove, inside.move], [{ x: f(-0.25892928), z: 0 }, { x: f(-0.25892928), z: 0 }])
+    assert.deepStrictEqual(cook({ forward: true, analogMoveVector: { x: 0, z: 0 } }, undefined, {}).rawMove, { x: 0, z: 1 }, 'a centred stick leaves the keys')
+  })
+
+  it('reads the persistent sneak of a gamepad as a level key', () => {
+    assert.strictEqual(readKeys({ raw: { persistSneak: true } }).persistSneak, true)
+    assert.strictEqual(readKeys({ raw: { persistSneak: true } }).sneakPressed, false, 'not a sneak-like key')
+  })
+
   it('takes a stick from the control state, missing axes as zero', () => {
     assert.deepStrictEqual(cook({ analogMoveVector: { x: 0.5 } }, undefined, {}).analog, { x: 0.5, z: 0 })
     assert.deepStrictEqual(cook({ analogMoveVector: { z: 0.5 } }, undefined, {}).rawMove, { x: 0, z: 0.5 })

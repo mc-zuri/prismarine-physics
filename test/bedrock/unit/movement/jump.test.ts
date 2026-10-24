@@ -21,9 +21,12 @@ describe('bedrock movement/jump', () => {
     assert.strictEqual(waterSink(0.1, {}), 0.1)
   })
 
-  it('reduces a jump from honey or a climbable, at the feet or below', () => {
+  it('reduces a jump from honey at the feet, or below feet on the floor of their cell or in a carpet', () => {
     assert.ok(jumpReduced(block('honey_block'), null))
-    assert.ok(jumpReduced(null, block('ladder')))
+    assert.ok(jumpReduced(null, block('honey_block')))
+    assert.ok(!jumpReduced(null, block('honey_block'), false), 'feet inside their cell do not reach the block below')
+    assert.ok(jumpReduced({ name: 'white_carpet', boundingBox: 'block' }, block('honey_block'), false))
+    assert.ok(!jumpReduced(null, block('ladder')), 'a ladder does not prevent jumping')
     assert.ok(!jumpReduced(block('stone'), block('slime')))
   })
 

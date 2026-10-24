@@ -100,11 +100,189 @@ function isFullCube (block: Block | null | undefined): boolean {
   return shapes.length === 1 && shapes.every(shape => shape.every((v, i) => v === (i < 3 ? 0 : 1)))
 }
 
+// ---- the shapes the client builds from the block's neighbours and position ----------------------------------------
+
+// What a pane joins besides its own kind (BlockRegistry::IsSolidFace): a solid block -- the full cubes but glass,
+// leaves, shulker boxes, copper grates and a few more, and honey, soul sand and mud --, or ice, packed ice, blue ice,
+// soul soil and slime.
+const SOLID_FACE_NAMES = new Set(['ice', 'packed_ice', 'blue_ice', 'soul_sand', 'soul_soil', 'slime', 'honey_block', 'mud'])
+const FULL_BUT_NOT_SOLID = /glass$|leaves|shulker_box$|copper_grate$|^(sticky_)?piston$|^invisible_bedrock$|^compound_creator$|^element_constructor$|^lab_table$|^material_reducer$|^frosted_ice$|^chorus_flower$|^(flowering_)?azalea$|^mangrove_roots$|^dragon_egg$/
+function isSolidFace (block: Block | null | undefined): boolean {
+  const name = blockName(block)
+  return SOLID_FACE_NAMES.has(name) || (isFullCube(block) && !FULL_BUT_NOT_SOLID.test(name))
+}
+
+// Glass panes and bars (ThinFenceBlock) collide as a thin post, with an arm toward each side whose neighbour is a pane
+// or bars or a solid face: one box per axis in the post's 2px column (the client's pane variants, by the mask north 1,
+// south 2, east 4, west 8).
+function isPane (block: Block | null | undefined): boolean {
+  return /_pane$|_bars$/.test(blockName(block))
+}
+const PANE_LOW = 0.4375
+const PANE_HIGH = 0.5625
+const PANE_SHAPES: Shape[][] = Array.from({ length: 16 }, (_, mask) => {
+  const north = (mask & 1) !== 0
+  const south = (mask & 2) !== 0
+  const east = (mask & 4) !== 0
+  const west = (mask & 8) !== 0
+  const shapes: Shape[] = []
+  if (east || west) shapes.push([west ? 0 : 0.5, 0, PANE_LOW, east ? 1 : 0.5, 1, PANE_HIGH])
+  if (north || south) shapes.push([PANE_LOW, 0, north ? 0 : 0.5, PANE_HIGH, 1, south ? 1 : 0.5])
+  if (!shapes.length) shapes.push([PANE_LOW, 0, PANE_LOW, PANE_HIGH, 1, PANE_HIGH])
+  return shapes
+})
+function paneMask (world: World, x: number, y: number, z: number): number {
+  const joins = (dx: number, dz: number): boolean => {
+    const other = blockAt(world, x + dx, y, z + dz)
+    return isPane(other) || isSolidFace(other)
+  }
+  return (joins(0, -1) ? 1 : 0) | (joins(0, 1) ? 2 : 0) | (joins(1, 0) ? 4 : 0) | (joins(-1, 0) ? 8 : 0)
+}
+
+// A door (DoorBlock::getCollisionShape) is one 0.1825 thick slab along a side of its cell, from the facing of its lower
+// half (the client's index of minecraft:cardinal_direction: south 0, west 1, north 2, east 3), whether that half is open
+// and the upper half's hinge; when the two halves are not the same door, the slab is direction 0's, shut.
+const DOOR_THICKNESS = f(0.1825)
+const DOOR_FAR = f(0.8175)
+const DOOR_SLABS: Shape[] = [
+  [0, 0, 0, DOOR_THICKNESS, 1, 1],
+  [DOOR_FAR, 0, 0, 1, 1, 1],
+  [0, 0, 0, 1, 1, DOOR_THICKNESS],
+  [0, 0, DOOR_FAR, 1, 1, 1]
+]
+const DOOR_DIRECTIONS: Readonly<Record<string, number>> = { south: 0, west: 1, north: 2, east: 3 }
+function isDoor (block: Block | null | undefined): boolean {
+  return /_door$/.test(blockName(block))
+}
+function stateOf (block: Block | null | undefined, name: string): unknown {
+  const props = block && ((block as { _properties?: Record<string, unknown> })._properties || (block as { getProperties?: () => Record<string, unknown> }).getProperties?.())
+  return props ? props[name] : undefined
+}
+function bitOf (block: Block | null | undefined, name: string): boolean {
+  const value = stateOf(block, name)
+  return value === true || Number(value) === 1
+}
+function doorShape (world: World, block: Block, x: number, y: number, z: number): Shape {
+  const upper = bitOf(block, 'upper_block_bit')
+  const lower = upper ? blockAt(world, x, y - 1, z) : block
+  const top = upper ? block : blockAt(world, x, y + 1, z)
+  let dir = 0
+  let open = false
+  let rightHinge = false
+  if (blockName(lower) === block.name && blockName(top) === block.name) {
+    const legacy = stateOf(lower, 'direction')
+    dir = legacy !== undefined ? Number(legacy) : (DOOR_DIRECTIONS[String(stateOf(lower, 'minecraft:cardinal_direction'))] ?? 0)
+    open = bitOf(lower, 'open_bit')
+    rightHinge = bitOf(top, 'door_hinge_bit')
+  }
+  if (!open) return DOOR_SLABS[dir === 1 ? 2 : dir === 2 ? 1 : dir === 3 ? 3 : 0]!
+  // (the hinge reads the other way on directions 2 and 3)
+  const flipped = dir === 2 || dir === 3 ? !rightHinge : rightHinge
+  const side = (flipped ? 2 : 0) + (dir === 1 || dir === 3 ? 1 : 0)
+  return DOOR_SLABS[side === 0 ? 2 : side === 1 ? 1 : side === 2 ? 3 : 0]!
+}
+
+// A piston's arm (PistonArmBlock::addCollisionShapes): the rod's two parts and the head plate for its facing, placed
+// at the piston behind it moved along the facing by that piston's progress (its block actor); with no piston block
+// actor known it has no collision. The directions are the piston's own table (north and south, west and east the
+// other way round from the facings').
+const PISTON_DIRECTIONS: ReadonlyArray<[number, number, number]> = [[0, -1, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]]
+const PISTON_ARM_BOXES: Shape[][] = [
+  [[0.3125, 0.75, 0.3125, 0.6875, 1.25, 0.6875], [0.375, 0.25, 0.375, 0.625, 0.75, 0.625], [0, 0, 0, 1, 0.25, 1]],
+  [[0.3125, -0.25, 0.3125, 0.6875, 0.25, 0.6875], [0.375, 0.25, 0.375, 0.625, 0.75, 0.625], [0, 0.75, 0, 1, 1, 1]],
+  [[0.3125, 0.3125, -0.25, 0.6875, 0.6875, 0.25], [0.375, 0.375, 0.25, 0.625, 0.625, 0.75], [0, 0, 0.75, 1, 1, 1]],
+  [[0.3125, 0.3125, 0.75, 0.6875, 0.6875, 1.25], [0.375, 0.375, 0.25, 0.625, 0.625, 0.75], [0, 0, 0, 1, 1, 0.25]],
+  [[-0.25, 0.3125, 0.3125, 0.25, 0.6875, 0.6875], [0.25, 0.375, 0.375, 0.75, 0.625, 0.625], [0.75, 0, 0, 1, 1, 1]],
+  [[0.75, 0.3125, 0.3125, 1.25, 0.6875, 0.6875], [0.25, 0.375, 0.375, 0.75, 0.625, 0.625], [0, 0, 0, 0.25, 1, 1]]
+]
+function isPistonArm (block: Block | null | undefined): boolean {
+  return /piston_arm_collision$/.test(blockName(block))
+}
+function pistonArmShapes (world: World, block: Block, x: number, y: number, z: number): Shape[] {
+  const facing = Number(stateOf(block, 'facing_direction'))
+  const dir = PISTON_DIRECTIONS[facing]
+  const boxes = PISTON_ARM_BOXES[facing]
+  if (!dir || !boxes) return NO_SHAPE
+  const progress = world.pistonProgress ? world.pistonProgress(x - dir[0], y - dir[1], z - dir[2]) : undefined
+  if (progress === undefined) return NO_SHAPE
+  // (relative to the arm's cell, one step along the facing from the piston)
+  const shift = f(f(progress) - 1)
+  const dx = f(dir[0] * shift)
+  const dy = f(dir[1] * shift)
+  const dz = f(dir[2] * shift)
+  return boxes.map(b => [f(b[0] + dx), f(b[1] + dy), f(b[2] + dz), f(b[3] + dx), f(b[4] + dy), f(b[5] + dz)] as Shape)
+}
+
+// A block whose shape the client moves by a random offset of its column (BlockRandomOffsetComponent, x and z here):
+// the range either way in blocks and its steps. The block data's shapes carry the offset of the column 0, 0 they were
+// taken at.
+interface RandomOffset { range: number, steps: number }
+const RANDOM_OFFSETS: Readonly<Record<string, RandomOffset>> = {
+  pointed_dripstone: { range: 0.125, steps: 16 }
+}
+const SILVER = 0x6A09E667F3BCC909n
+const GOLDEN = 0x9E3779B97F4A7C15n
+const u64 = (v: bigint): bigint => BigInt.asUintN(64, v)
+const rotl = (v: bigint, k: bigint): bigint => u64((v << k) | (v >> (64n - k)))
+function mixStafford13 (z: bigint): bigint {
+  z = u64((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n)
+  z = u64((z ^ (z >> 27n)) * 0x94D049BB133111EBn)
+  return z ^ (z >> 31n)
+}
+// The x, y and z draws of the column's generator: xoroshiro128++ seeded from a hash of x and z.
+function offsetDraws (x: number, z: number): number[] {
+  const i = u64(BigInt(x) * 3129871n) ^ u64(BigInt(z) * 116129781n)
+  const seed = u64(BigInt.asIntN(32, u64(i * u64(42317861n * i + 11n)) >> 16n)) ^ SILVER
+  let lo = mixStafford13(seed)
+  let hi = mixStafford13(u64(seed + GOLDEN))
+  if ((lo | hi) === 0n) {
+    lo = GOLDEN
+    hi = SILVER
+  }
+  const draws: number[] = []
+  for (let k = 0; k < 3; k++) {
+    const n = u64(rotl(u64(lo + hi), 17n) + lo)
+    const m = hi ^ lo
+    lo = rotl(lo, 49n) ^ m ^ u64(m << 21n)
+    hi = rotl(m, 28n)
+    draws.push(f(Number(n >> 40n) * 5.9604645e-8))
+  }
+  return draws
+}
+function offsetAxis (offset: RandomOffset, draw: number): number {
+  const min = f(-offset.range)
+  const step = f(f(offset.range - min) / (offset.steps - 1))
+  return f(min + f(Math.floor(f(draw * offset.steps)) * step))
+}
+const offsetCache = new Map<string, [number, number]>()
+function randomOffset (offset: RandomOffset, x: number, z: number): [number, number] {
+  const key = `${offset.range},${offset.steps},${x},${z}`
+  let value = offsetCache.get(key)
+  if (!value) {
+    const draws = offsetDraws(x, z)
+    value = [offsetAxis(offset, draws[0]!), offsetAxis(offset, draws[2]!)]
+    if (offsetCache.size > 4096) offsetCache.clear()
+    offsetCache.set(key, value)
+  }
+  return value
+}
+function offsetShapes (shapes: Shape[], offset: RandomOffset, x: number, z: number): Shape[] {
+  const [ox, oz] = randomOffset(offset, x, z)
+  const [bx, bz] = randomOffset(offset, 0, 0)
+  return shapes.map(s => [f(f(f(s[0]) - bx) + ox), s[1], f(f(f(s[2]) - bz) + oz), f(f(f(s[3]) - bx) + ox), s[4], f(f(f(s[5]) - bz) + oz)] as Shape)
+}
+
 // A block's collision boxes in the world: its own, and for a fence an arm toward each neighbouring fence or full cube
 // (the connections are the neighbours', not the block's state, up to 1.26.4x; where the state carries them the arms
 // repeat boxes it already has).
 export function worldShapes (world: World, block: Block | null | undefined, x: number, y: number, z: number): Shape[] {
+  if (isPistonArm(block)) return pistonArmShapes(world, block!, x, y, z)
   const own = blockShapes(block)
+  if (!own.length) return own
+  if (isPane(block)) return PANE_SHAPES[paneMask(world, x, y, z)]!
+  if (isDoor(block)) return [doorShape(world, block!, x, y, z)]
+  const offset = RANDOM_OFFSETS[blockName(block)]
+  if (offset) return offsetShapes(own, offset, x, z)
   if (!isFence(block)) return own
   const shapes = [...own]
   for (const [dx, dz, arm] of FENCE_ARMS) {
@@ -112,6 +290,12 @@ export function worldShapes (world: World, block: Block | null | undefined, x: n
     if (isFence(other) || isFullCube(other)) shapes.push(arm)
   }
   return shapes
+}
+
+// A shape in world coordinates as the client builds it: the cell's position plus the shape, in float32 (a trapdoor's
+// 0.8175 face lands on a float32 step, which a box pushed against it shares).
+function worldBox (shape: Shape, x: number, y: number, z: number): Box {
+  return new Box(f(f(shape[0]) + x), f(f(shape[1]) + y), f(f(shape[2]) + z), f(f(shape[3]) + x), f(f(shape[4]) + y), f(f(shape[5]) + z))
 }
 
 // The collision boxes intersecting the query box: the blocks' and the solid entities' the world knows. The search covers
@@ -137,13 +321,13 @@ export function collisionBoxes (world: World, query: BoxLike, mover?: Mover): Bo
         }
         if (mover && blockName(block) === 'powder_snow') {
           for (const shape of powderSnowShapes(mover, y)) {
-            const box = new Box(shape[0], shape[1], shape[2], shape[3], shape[4], shape[5]).offset(x, y, z)
+            const box = worldBox(shape, x, y, z)
             if (box.intersects(query)) boxes.push(box)
           }
           continue
         }
         for (const shape of worldShapes(world, block, x, y, z)) {
-          const box = new Box(shape[0], shape[1], shape[2], shape[3], shape[4], shape[5]).offset(x, y, z)
+          const box = worldBox(shape, x, y, z)
           if (box.intersects(query)) boxes.push(box)
         }
       }
