@@ -31,6 +31,9 @@ export interface Vehicle {
   box?: Box | undefined
   yaw: number
   pitch: number
+  // the rotation the client last drew it at, which only a drawn frame sets: a client that draws none keeps the spawn's,
+  // zero (undefined: it draws every tick, at its yaw)
+  renderYaw?: number | undefined
   // its buoyancy data (the entity's JSON metadata), where the caller has it
   buoyancyData?: string | undefined
   // the turn rate the mount set it off with (the link's angular velocity), taken when its simulation starts

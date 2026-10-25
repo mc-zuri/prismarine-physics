@@ -6,7 +6,7 @@
 //   session.tick(state, frame)           // one tick: the packets due, then the simulation
 //
 // `state` is the player (a PlayerState or the same shape) and `frame` the tick's inputs: { t, control, yaw?, pitch?,
-// bedrockYaw?, bedrockPitch?, riptideLaunch?, spinHits?, fireworkUsed?, usingItem?, itemUseStarted? }. The session keeps each tick's frame and the state after it, so a correction stamped for
+// bedrockYaw?, bedrockPitch?, riptideLaunch?, spinHits?, fireworkUsed?, usingItem?, itemUseStarted?, bigWaveRolls? }. The session keeps each tick's frame and the state after it, so a correction stamped for
 // an earlier tick is installed there and the ticks since are simulated again with their inputs.
 //
 // The actions (teleport, correct, movementAttribute, actorFlags) are callable directly, for a caller that decides
@@ -17,6 +17,9 @@ import type { Control, Player, World } from '../types.ts'
 import { ACTOR_FLAG_NAMES, MoveMode, setInterpolationTarget, type ActorFlags, type MoveCorrection, type Teleport } from './corrections.ts'
 import { sanitizeHistorySize } from './history.ts'
 import { BedrockRewind, type Frame } from './rewind.ts'
+
+// a roll over every big-wave probability
+const CALM_ROLL = 0.99999994
 
 // A teleport at least this far starts the history over; a nearer one is filed on it.
 const FAR_TELEPORT = 16
@@ -47,6 +50,8 @@ export interface TickFrame extends Frame {
   fireworkUsed?: boolean | undefined
   usingItem?: boolean | undefined
   itemUseStarted?: boolean | undefined
+  // the big-wave rolls the client drew on the tick, in order (a recording's), for a tick simulated again too
+  bigWaveRolls?: number[] | undefined
 }
 
 // A movement correction with the tick it is stamped for.
@@ -149,7 +154,14 @@ export class BedrockSession {
       const level = effectLevel(events, frame.t)
       if (level !== undefined) state[field] = level
     }
+    const roll = state.bigWaveRoll
+    if (frame.bigWaveRolls) {
+      const rolls = frame.bigWaveRolls
+      let next = 0
+      state.bigWaveRoll = () => rolls[next++] ?? CALM_ROLL
+    }
     this.physics.simulatePlayer(state, this.world)
+    state.bigWaveRoll = roll
   }
 
   // Files the tick's frame, runs `before(state)`, then the packets due on this tick, then the simulation, and keeps

@@ -25,6 +25,13 @@ function storedSneakingFactor (entity: Simulated): number {
 // Cooks the control state into the tick's input.
 export function readInput (entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
+  // The client's gameplay input mode (spectator, flying, swimming, in water, else normal; the scaffolding mode, between
+  // swimming and in water, is not told apart). A change to spectator, flying or in water clears the logical sneak key
+  // only: a sneak key held then does not set it again until it is let go and pressed anew, though its raw level and
+  // edges carry on (ClientInputUpdateSystem; bedrock-engine-v4)
+  const mode = entity.gameMode === 'spectator' ? 'spectator' : tick.flying ? 'flying' : st.swimming ? 'swimming' : entity.isInWater ? 'inWater' : 'normal'
+  if (st.inputMode !== undefined && mode !== st.inputMode && (mode === 'spectator' || mode === 'flying' || mode === 'inWater')) st.sneakCleared = true
+  st.inputMode = mode
   const input = cook(tick.control, st.keys, {
     flying: tick.flying,
     wasInWater: entity.isInWater,
@@ -32,7 +39,9 @@ export function readInput (entity: Simulated, tick: TickState): void {
     sneaking: !!st.sneaking,
     crawling: !!st.crawling,
     sneakingFactor: st.sneakingFactor ?? storedSneakingFactor(entity)
-  })
+  }, !!st.sneakCleared)
+  // (until the sneak key is let go)
+  if (st.sneakCleared && !input.keys.sneakCurrent) st.sneakCleared = false
   if (entity.usingItem && !entity.vehicle) input.move = usingItemMove(input.move)
   // (from 1.21.0, an auto jump the last move asked for holds the jump key this tick)
   if (st.autoJumpNext) input.jumping = true

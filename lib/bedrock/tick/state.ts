@@ -37,6 +37,8 @@ export interface TickState {
   autoClimb: boolean
   // the swim speed multiplier (2 with a dolphin's boost)
   swimSpeedMultiplier: number
+  // a landing staged a restitution (a bounce, or a honey block's of nothing)
+  restituted?: boolean
 }
 
 // A tick state before any step ran.

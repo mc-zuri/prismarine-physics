@@ -112,6 +112,10 @@ export type SlowdownBlock = 'powder_snow' | 'web' | 'sweet_berry_bush'
 
 // The engine's own per-player state, kept on `entity.bedrock` between ticks.
 export interface BedrockState {
+  // the client's gameplay input mode, and whether a change of it cleared the logical sneak key a sneak key held since
+  // still holds (see readInput)
+  inputMode?: string | undefined
+  sneakCleared?: boolean | undefined
   // the float32 collision box; the position is derived from it
   aabb?: Box | undefined
   // the feet height the tick's input reports, where it is not the position's (a step before 1.20.70)

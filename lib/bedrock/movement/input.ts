@@ -41,12 +41,14 @@ export function readKeys (control: Control, previous?: RawKeys): Keys {
   const prev = previous || {}
   const jump = jumpLevel(keys)
   const sneak = sneakLevel(keys)
+  // (the last tick's sneak key as it was held: its level, which a cleared logical sneak key does not change)
+  const prevSneak = typeof prev.sneakCurrent === 'boolean' ? prev.sneakCurrent : sneakLevel(prev)
   const derived: Record<(typeof EDGE_KEYS)[number], boolean> = {
     jumpPressed: jump && !jumpLevel(prev),
     jumpReleased: !jump && jumpLevel(prev),
     jumpCurrent: jump,
-    sneakPressed: sneak && !sneakLevel(prev),
-    sneakReleased: !sneak && sneakLevel(prev),
+    sneakPressed: sneak && !prevSneak,
+    sneakReleased: !sneak && prevSneak,
     sneakCurrent: sneak
   }
   for (const key of EDGE_KEYS) keys[key] = typeof raw[key] === 'boolean' ? raw[key] : derived[key]
@@ -124,8 +126,10 @@ function precookedMove (move: Partial<XZ>): XZ {
 
 // One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector: a stick
 // off centre as it is, a stick's corner past unit length too; the move clamps it), the stick, and the derived flags.
-export function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose): CookedInput {
+export function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose, sneakCleared = false): CookedInput {
   const keys = readKeys(control, previousKeys)
+  // (a logical sneak key the input mode's change cleared: the key's level and edges stay)
+  if (sneakCleared) keys.sneakDown = false
   const stick = control.analogMoveVector
   const analog = stick ? { x: f(stick.x || 0), z: f(stick.z || 0) } : { x: 0, z: 0 }
   const direct = direction(keys, analog)

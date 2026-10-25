@@ -48,7 +48,8 @@ export function slowDown (ctx: Ctx, entity: Simulated, tick: TickState): void {
 }
 
 // The move asked of the sweep: the velocity, nudged off the ground when flying, capped, clamped to 16 long, and kept
-// off edges when sneaking on the ground.
+// off edges when the sneak key is down on the ground (the logical key, not the pose: crouched in a tunnel with the key
+// up, the move is not kept; SneakMovementSystem, bedrock-engine-v4).
 export function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
   if (tick.flying && entity.onGround) entity.vel.y = flightLiftoffNudge(entity.vel.y)
@@ -56,7 +57,7 @@ export function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void
   st.lastRequested = { x: capped.x, y: capped.y, z: capped.z }
   const clamped = clampMoveLength(capped)
   tick.requested = new Vec3(clamped.x, clamped.y, clamped.z)
-  if (tick.sneaking && tick.startedOnGround) clampToEdge(ctx.world, st.aabb!, tick.requested, entity.vel, ctx.settings.stepHeight, ctx.sneakProbeUnshrunk)
+  if (st.keys?.sneakDown && tick.startedOnGround) clampToEdge(ctx.world, st.aabb!, tick.requested, entity.vel, ctx.settings.stepHeight, ctx.sneakProbeUnshrunk)
 }
 
 // The depenetration limit of a move: from the state the previous moves left, raised to 0.1 with a solid entity (a
@@ -114,6 +115,8 @@ export function landingBounce (ctx: Ctx, entity: Simulated, tick: TickState): nu
   if (!(-requested.y >= MIN_BOUNCE_SPEED)) return 0
   const cell = landedOnCell(tick.moveShapes, entity.bedrock.aabb!)
   const restitution = cell ? restitutionOf(blockAt(ctx.world, cell.x, cell.y, cell.z)) : 0
+  // (a block with a restitution stages one for the move, a honey block's of nothing: ComputeBlockRestitutionSystem)
+  if (restitution !== 0) tick.restituted = true
   const bounce = f(restitution * -requested.y)
   if (!(bounce > 0)) return 0
   entity.bedrock.bounce = { pre: requested.y, post: applied.y }
@@ -140,6 +143,12 @@ export function settleCollisions (ctx: Ctx, entity: Simulated, tick: TickState):
   if (zCollided) vel.z = 0
   st.bounce = null
   if (yCollided) vel.y = landingBounce(ctx, entity, tick)
+  // (the client adds a staged restitution to the velocity whole, its other axes +0: a -0 there turns +0;
+  // ApplyRestitutionSystemApplyRestitution, bedrock-engine-v4)
+  if (tick.restituted) {
+    vel.x = f(0 + vel.x)
+    vel.z = f(0 + vel.z)
+  }
   entity.isCollidedHorizontally = xCollided || zCollided
   entity.isCollidedVertically = yCollided
   entity.onGround = yCollided ? requested.y < 0 : (tick.startedOnGround && requested.y === 0)
