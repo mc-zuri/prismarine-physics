@@ -94,11 +94,26 @@ export function makePaired (crt: CrtExports | null, out: Float32Array | null): T
   return { sinCosDeg, sinDeg: (deg) => sinCosDeg(deg).sin, cosDeg: (deg) => sinCosDeg(deg).cos, table: makeSineTable(crt, 'paired') }
 }
 
+const HALF_PI = f(Math.PI / 2)
+// Below this the paired routine returns the angle itself as the sine.
+const PAIRED_SMALL_ANGLE = 2 ** -13
+
+// The paired routine on an angle in radians: below 2^-13 the angle and 1 - x^2 / 2, else the sine kernel of the angle
+// and of |x| + pi/2, every step in float32 (equal to x_sincosf on 300,000 angles).
+export function makePairedRadians (crt: CrtExports | null): (radians: number) => SinCos {
+  const kernel = crt ? (r: number) => crt.x_paired_sinf(r) : (r: number) => f(Math.sin(r))
+  return (r) => Math.abs(r) < PAIRED_SMALL_ANGLE
+    ? { sin: r, cos: f(1 - f(f(r * r) * 0.5)) }
+    : { sin: kernel(r), cos: kernel(f(Math.abs(r) + HALF_PI)) }
+}
+
 // Whether the exact routines loaded.
 export const exact = wasm !== null
 // The scalar sine and cosine (the builds from 1.26.20).
 export const scalar = makeScalar(wasm && wasm.exports)
 // The paired sine and cosine (the builds up to 1.26.10).
 export const paired = makePaired(wasm && wasm.exports, wasm && wasm.out)
+// The paired sine and cosine of radians (the builds up to 1.26.10).
+export const pairedRadians = makePairedRadians(wasm && wasm.exports)
 // The scalar routine's sine table (the builds from 1.26.20).
 export const sineTable = scalar.table

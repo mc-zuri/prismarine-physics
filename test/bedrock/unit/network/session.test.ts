@@ -1,6 +1,7 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import { Physics } from '../../../../lib/bedrock/index.ts'
+import { Box } from '../../../../lib/bedrock/math/box.ts'
 import { agedDuration, BedrockSession, effectLevel, flagValue, movementAttribute, restatedFlags } from '../../../../lib/bedrock/network/session.ts'
 import { FLAT, player } from '../helpers.ts'
 
@@ -125,6 +126,19 @@ describe('bedrock network/session', () => {
     s.rewind.snapshot(2, bare)
     s.actorFlags(bare, { tick: 2, swimming: true })
     assert.strictEqual(bare.bedrock!.swimming, true, 'a frame without engine state')
+  })
+
+  it('rebuilds the box around the position at a size restated without the flags, the same size or not', () => {
+    const size = [{ key: 'scale', value: 1 }, { key: 'boundingbox_width', value: f(0.6) }, { key: 'boundingbox_height', value: f(1.8) }]
+    assert.deepStrictEqual(restatedFlags({ tick: 5n, metadata: size }), { tick: 5, width: f(0.6), height: f(1.8) })
+    // (an actor data dump's width, sent with the flags word, sizes nothing)
+    assert.strictEqual(restatedFlags({ tick: 5n, metadata: [{ key: 'flags', value: { _value: '0', sneaking: false } }, ...size] })!.width, undefined)
+    const s = session()
+    const p = player([0.25, 0, 0.75], { bedrock: { poseHeight: f(1.8) } })
+    p.bedrock!.aabb = new Box(0, 0, 0.5, f(0.6), f(1.8), f(1.1))
+    s.actorFlags(p, { tick: 5, width: f(0.6), height: f(1.8) })
+    const half = f(f(0.6) * 0.5)
+    assert.deepStrictEqual({ ...p.bedrock!.aabb }, { minX: f(0.25 - half), minY: 0, minZ: f(0.75 - half), maxX: f(0.25 + half), maxY: f(1.8), maxZ: f(0.75 + half) })
   })
 
   it('writes what it takes into the frame the next restatement compares with', () => {

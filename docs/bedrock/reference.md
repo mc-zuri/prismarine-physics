@@ -111,7 +111,7 @@ Dolphin's Grace in the tick: the look for dolphins and the swim speed multiplier
 
 What the player wants this tick: the input, the sprint, and the pose (swimming, flying, gliding, sneaking, crawling), each decided from the input and the previous tick's state.
 
-- `function readInput (entity: Simulated, tick: TickState): void` -- Cooks the control state into the tick's input.
+- `function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false): void` -- Cooks the control state into the tick's input.
 - `function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): SprintRequest` -- The sprint decision, the sprint boost on the movement attribute, and the jumping flag the next tick's sprint decision reads. Starts the tick's action set.
 - `function decideRiderSprint (ctx: Ctx, entity: Simulated): void` -- A rider's sprint decision (SetRequestSprintTriggerSystem, IntentSprintTriggerSystem): allowed only from the controlling seat of a vehicle that can sprint, never limited by hunger; it starts and stops as on foot.
 - `function poseRoom (ctx: Ctx, entity: Simulated): Room` -- The room the box has to stand, sneak and crawl, among the blocks only (PlayerBoundingBoxStateUpdateSystem asks the block source's collision shapes: a boat over the player's head does not make it sneak).
@@ -125,7 +125,7 @@ The move: the velocity becomes a requested move (slowed down inside cobweb, powd
 - `function capMoveSpeed (speed: Vec3Like, immobile = false): Vec3Like` -- A move with any lane beyond 500 (an infinity, not a NaN), or of an immobile player, is dropped.
 - `function clampMoveLength (speed: Vec3Like): Vec3Like` -- A move longer than 16 is scaled down to 16 (the length summed as y, then x, then z).
 - `function slowDown (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The slowdown blocks the player was in at the end of the previous tick (on the first tick, the ones it is in now) scale this tick's move (cobweb less with the Weaving effect).
-- `function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The move asked of the sweep: the velocity, nudged off the ground when flying, capped, clamped to 16 long, and kept off edges when sneaking on the ground.
+- `function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The move asked of the sweep: the velocity, nudged off the ground when flying, capped, clamped to 16 long, and kept off edges when the sneak key is down on the ground (the logical key, not the pose: crouched in a tunnel with the key up, the move is not kept; SneakMovementSystem, bedrock-engine-v4).
 - `function moveDepenetrationLimit (world: World, aabb: BoxLike, bits: number): Vec3Like` -- The depenetration limit of a move: from the state the previous moves left, raised to 0.1 with a solid entity (a boat) near; a solid entity the player is inside makes it a one-way collider, which engages the push at 0.1.
 - `function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Sweeps the box by the requested move and moves the player with it, with the move's depenetration limit; this move's penetration updates the state it comes from. With no-clip the box moves the whole way.
 - `function landingBounce (ctx: Ctx, entity: Simulated, tick: TickState): number` -- The vertical velocity a landing (not sneaking) leaves: the fall speed times the landed-on block's restitution. From 1.26.20 the block is the one landedOnCell picks from the move's collision boxes (slime 1, a bed 0.75, honey none), only a fall of at least 0.08 bounces, and the bounce is remembered for the gravity correction; before, only slime under the centre of the feet bounced, at any speed.
@@ -290,7 +290,7 @@ mineflayer's booleans (forward/back/left/right/jump/sneak/sprint) are the key le
 - `interface SneakPose` -- What the sneak scale depends on.
 - `function sneakFactor (pose: SneakPose): number` -- The sneak scale: 0.3, raised by 0.15 per Swift Sneak level up to 1.
 - `function scaleMove (move: XZ, keys: RawKeys, pose: SneakPose): XZ` -- The move scaled for sneaking: when the sneak key or descend is down, or the player already sneaks or crawls (so it holds for the tick the key is released), and never while flying, swimming or on the tick after being in water.
-- `function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose): CookedInput` -- One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector: a stick off centre as it is, a stick's corner past unit length too; the move clamps it), the stick, and the derived flags.
+- `function cook (control: Control, previousKeys: RawKeys | undefined, pose: SneakPose, sneakCleared = false): CookedInput` -- One tick of input: the keys, the move vector (the packet's move_vector), the raw direction (raw_move_vector: a stick off centre as it is, a stick's corner past unit length too; the move clamps it), the stick, and the derived flags.
 - `const USING_ITEM_MOVE` -- Using an item (eating, drinking, drawing a bow) scales the move to 0.1225 (0.35 squared) -- the move the packet reports and the one the sprint decision reads.
 - `function usingItemMove (move: XZ): XZ`
 - `function travelInput (input: CookedInput): XZ` -- The move the travel uses: the cooked move damped by 0.98.
@@ -370,7 +370,7 @@ The riptide spin attack: releasing a charged riptide trident launches the player
 
 - `const SPIN_HIT_BOUNCE` -- Every mob hit bounces the velocity back by this.
 - `interface LaunchFacts` -- The facts the launch reads: the rotation in degrees, the riptide level, and the previous tick's ground and water state (in water with the head out).
-- `function riptideImpulse (facts: LaunchFacts): Vec3Like` -- The velocity a launch adds: the normalised look direction times (level + 1) \* 0.75, its rise adjusted on the ground. The look comes from the sine table, so it is never too short to normalise.
+- `function riptideImpulse (facts: LaunchFacts): Vec3Like` -- The velocity a launch adds: the normalised look direction times (level + 1) * 0.75, its rise adjusted on the ground. The look comes from the sine table, so it is never too short to normalise.
 - `interface SpinState` -- The spin's state between ticks.
 - `interface SpinFacts` -- The facts the spin's end reads: the mobs hit this tick, and the previous move's wall and ground flags.
 - `function bounceOffHits (vel: Vec3Like, hits: number): void` -- Each mob hit scales the velocity (in place) by -0.2, one hit at a time.
@@ -402,7 +402,7 @@ The travel: the speed the input moves the player at for its travel type, and the
 - `function walkSpeedBase (entity: Player, settings: Settings): number` -- The walking speed without the sprint boost.
 - `function walkSpeedParts (entity: Player, settings: Settings): { walk: number, boost: boolean }` -- The walking speed as the travel takes it: the value without the sprint boost and whether the boost is on, when the attribute holds exactly the boosted base; else the attribute's value as it is.
 - `function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: boolean | undefined } }, settings: Settings, boost: boolean): void` -- Adds or removes the sprint boost on the movement attribute.
-- `function setMovementAttribute (entity: Player, settings: Settings, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void` -- Installs a server movement attribute: `base` the value without the boost, `current` the server's value (with the Speed and Slowness effects, and with the boost when the server thinks the player sprints). The travel applies the effects itself, so the attribute keeps the base, boosted or not: the server's value carries the boost when it is clearly above the base with the player's effects. With `sprintStartedSince` (the player started sprinting after the tick the packet is stamped for) a player still sprinting keeps its boost: the start re-applies it over the packet. With `inferBase` (a packet without modifiers) an unboosted server value sets the base too: the base moves by what the server's value differs from the base's with the effects.
+- `function setMovementAttribute (entity: Player, settings: Settings, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void` -- Installs a server movement attribute: `base` the value without the boost, `current` the server's value (with the Speed and Slowness effects, and with the boost when the server thinks the player sprints). The travel applies the effects itself, so the attribute keeps the base, boosted or not: the server's value carries the boost when it is clearly above the base with the player's effects. With `sprintStartedSince` (the player started sprinting after the tick the packet is stamped for) a player still sprinting keeps its boost: the start re-applies it over the packet. With `inferBase` (a packet without modifiers) an unboosted server value sets the base too: the base moves by what the server's value differs from the base's with the effects. From 1.26.60 (`settings.clientSprintBoost`) the server's boost takes only on a player still sprinting (1.26.60.5 q_eat_sprint: a boosted value the server sent for the tick before the item use stopped the sprint boosts nothing).
 - `function movementSpeed (value: number, speedLevel: number, slownessLevel: number): number` -- The walking speed with the speed and slowness effects: each multiplies the running value (x1.4 then x0.7 is not x1.1), speed first.
 - `interface SpeedFacts` -- The facts the travel speed on foot reads.
 - `function frictionInfluencedSpeed (facts: SpeedFacts): number` -- The travel speed on foot: 0.02 in a liquid; 0.02 in the air (0.026 sprinting); on the ground the walking speed scaled by (0.546 / friction)^3, where the friction is the block's slipperiness x 0.91 (soul sand's x1.225) -- from 1.17.30 to 1.19.80 by 0.16277136 / friction^3, rounded otherwise (cubedInDouble).
@@ -509,9 +509,9 @@ An axis-aligned box. The methods do plain double arithmetic; callers that keep a
 
 The float sine and cosine the travel rotates the input with, in the two shapes the game's builds compute them, and the game's sine table. data/crt-math.wasm carries the routines and the table, transcribed from the C runtime's machine code and compiled without fast math or fused multiply-adds, so each result is the runtime's float32 bit for bit.
 
-scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running runtime on 500,000 angles. paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It differs from the scalar routines on about four fifths of angles, by one float32 step.
+scalar - the C runtime's sinf and cosf, called by the clang builds from 1.26.20 on. Checked against the running            runtime on 500,000 angles.   paired - the vectorised sine/cosine pair the fast-math builds up to 1.26.10 emit for a sinf/cosf pair. It            differs from the scalar routines on about four fifths of angles, by one float32 step.
 
-table - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536) (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
+table  - the 65536-entry sine table, every step in float32, by the build's routine: from 1.26.20 the scalar sinf            of i / 10430.378 (65536 / 2 pi; equal to the game's table on every entry), up to 1.26.10 the paired            routine's sine (x_paired_sinf, the routine's kernel on radians) of i x float32(2 pi / 65536)            (bedrock-observer recordings: every sprint jump of 1.16.220 to 1.26.13, and a 48-yaw probe).
 
 Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all three: the correctly rounded value, one float32 step from the scalar routine on about 0.13% of angles (85 of the table's entries).
 
@@ -521,9 +521,11 @@ Without WebAssembly, Math.sin / Math.cos rounded to float32 stand in for all thr
 - `function makeSineTable (crt: CrtExports | null, routine: 'scalar' | 'paired' = 'scalar'): Float32Array` -- The sine table of a loaded module (`paired`: built with the paired routine's sine), or Math.sin of the same angles without one.
 - `function makeScalar (crt: CrtExports | null): Trig` -- The scalar routines of a loaded module, or the Math.sin / Math.cos stand-ins without one.
 - `function makePaired (crt: CrtExports | null, out: Float32Array | null): Trig` -- The paired routine of a loaded module, or the Math.sin / Math.cos stand-ins without one.
+- `function makePairedRadians (crt: CrtExports | null): (radians: number) => SinCos` -- The paired routine on an angle in radians: below 2^-13 the angle and 1 - x^2 / 2, else the sine kernel of the angle and of |x| + pi/2, every step in float32 (equal to x_sincosf on 300,000 angles).
 - `const exact` -- Whether the exact routines loaded.
 - `const scalar` -- The scalar sine and cosine (the builds from 1.26.20).
 - `const paired` -- The paired sine and cosine (the builds up to 1.26.10).
+- `const pairedRadians` -- The paired sine and cosine of radians (the builds up to 1.26.10).
 - `const sineTable` -- The scalar routine's sine table (the builds from 1.26.20).
 
 ### `math/float.ts`
@@ -601,7 +603,7 @@ What the server's movement packets write to the player: a teleport, a movement c
 - `function applyMotion (entity: Player, motion: Vec3Like): void` -- Restated actor flags, and the box height sent with a pose. A motion the server sets on the player (a knockback, an explosion): the velocity and nothing else.
 - `interface ActorFlags`
 - `const ACTOR_FLAG_NAMES` -- The actor flags a server restates.
-- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too.
+- `function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void` -- The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`), before that rebuilds it too. A restated width rebuilds the box around the position at that width, the same width or not (1.21.132 pf_effects: the scale, width and height restated together without a pose).
 - `interface ActorRecord` -- A plain actor: position, velocity, ground flag, teleported mark and box.
 - `interface SpatialCorrection` -- A position correction or teleport of a plain actor.
 - `function applySpatialCorrection (actor: ActorRecord, correction: SpatialCorrection, dimensions: Dimensions): ActorRecord` -- A position correction, or a teleport (`op: 'teleport'`): the two differ in that a teleport zeroes the velocity where a correction copies the packet's, and a teleport marks the actor teleported. Both rebuild the box.
@@ -636,8 +638,6 @@ The player_auth_input packet the client sends after each tick, built from the si
 
 How the client follows an entity the server moves (a boat, a minecart, a mob), with its predicted-movement service on: every move, motion and spawn of the entity goes into a history stamped with the client's steady clock, and each tick the entity is lerped towards the point of that history a window behind the tick's clock (the window grows with the measured gap between moves), then stepped a third of the way there.
 
-Times are steady-clock nanoseconds as plain numbers (exact integers below 2^53, about 104 days).
-
 - `interface Rot2` -- An entity's rotation, degrees: x the pitch, y the yaw.
 - `interface HistoryItem` -- One history item: a MoveHistoryItem (a move, a spawn's position) or a MotionHistoryItem (a motion, a spawn's velocity, a motion hint).
 - `interface LerpedInterval` -- A lerped interval: when its value changes it lerps from the old one to the new over three ticks.
@@ -647,17 +647,17 @@ Times are steady-clock nanoseconds as plain numbers (exact integers below 2^53, 
 - `interface SequenceCounter` -- The counter the history items take their sequence ids from (a process-global counter in the client).
 - `interface PredictedMovementOptions`
 - `interface FollowedEntity` -- The entity a tick of the prediction reads and moves: its position, rotation and head yaw, and whether it has the on-ground flag (what a resumed history's first item asks: to be reached in full).
-- `function quantiseAngle (degrees: number): number` -- An angle as a MoveActorAbsoluteData keeps it: a signed byte of 360/256 degrees, toward zero, read back.
-- `function angleDelta (to: number, from: number): number` -- The shortest signed turn from `from` to `to`, degrees (sub_1410CFA20).
-- `function lerpRotation (a: number, b: number, t: number): number` -- A rotation lerped the short way round (mce::Math::lerpRotate).
-- `function wrapDegrees (value: number): number` -- An angle wrapped into [-180, 180).
+- `function quantiseAngle(degrees: number): number` -- An angle as a MoveActorAbsoluteData keeps it: a signed byte of 360/256 degrees, toward zero, read back.
+- `function angleDelta(to: number, from: number): number` -- The shortest signed turn from `from` to `to`, degrees (sub_1410CFA20).
+- `function lerpRotation(a: number, b: number, t: number): number` -- A rotation lerped the short way round (mce::Math::lerpRotate).
+- `function wrapDegrees(value: number): number` -- An angle wrapped into [-180, 180).
 - `class PredictedMovement`
 
 ### `network/rewind.ts`
 
 The movement history the client keeps: the inputs of the last few ticks and the state after each. A server update stamped for an earlier tick is installed there and the ticks since are simulated again with the inputs they had, so a packet that arrives a few ticks late lands where the server meant it.
 
-const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's inputs; physics.simulatePlayer(state, world) } }) // every tick: rewind.push(frame); step(state, frame); rewind.snapshot(frame.t, state) // a correction stamped for tick T: rewind.rewindTo(T, state, () => physics.applyCorrection(state, correction))
+const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's inputs; physics.simulatePlayer(state, world) } })   // every tick: rewind.push(frame); step(state, frame); rewind.snapshot(frame.t, state)   // a correction stamped for tick T: rewind.rewindTo(T, state, () => physics.applyCorrection(state, correction))
 
 - `function cloneValue<T> (value: T): T` -- A deep copy: vectors, anything with clone(), sets, maps, arrays and plain objects.
 - `function cloneState<T> (state: T): T` -- A deep copy of a player state.
@@ -669,9 +669,9 @@ const rewind = new BedrockRewind({ step: (state, frame) => { ...apply frame's in
 
 A local player's session: its ticks, the history they leave, and the server's movement packets applied on the tick they take effect. The same session serves a live client and a recording's replay.
 
-const session = new BedrockSession({ physics, world }) session.handlePacket(name, params) // a packet as bedrock-protocol decodes it; takes effect next tick session.tick(state, frame) // one tick: the packets due, then the simulation
+const session = new BedrockSession({ physics, world })   session.handlePacket(name, params)   // a packet as bedrock-protocol decodes it; takes effect next tick   session.tick(state, frame)           // one tick: the packets due, then the simulation
 
-`state` is the player (a PlayerState or the same shape) and `frame` the tick's inputs: { t, control, yaw?, pitch?, bedrockYaw?, bedrockPitch?, riptideLaunch?, spinHits?, fireworkUsed?, usingItem?, itemUseStarted? }. The session keeps each tick's frame and the state after it, so a correction stamped for an earlier tick is installed there and the ticks since are simulated again with their inputs.
+`state` is the player (a PlayerState or the same shape) and `frame` the tick's inputs: { t, control, yaw?, pitch?, bedrockYaw?, bedrockPitch?, riptideLaunch?, spinHits?, fireworkUsed?, usingItem?, itemUseStarted?, bigWaveRolls? }. The session keeps each tick's frame and the state after it, so a correction stamped for an earlier tick is installed there and the ticks since are simulated again with their inputs.
 
 The actions (teleport, correct, movementAttribute, actorFlags) are callable directly, for a caller that decides itself which tick a packet takes effect on.
 
@@ -691,4 +691,4 @@ The actions (teleport, correct, movementAttribute, actorFlags) are callable dire
 - `class BedrockSession` -- A local player's session: its ticks, their history, and the server's movement packets applied on the tick they take effect.
 - `function movementAttribute (params: Record<string, any>): StampedAttribute | null` -- The movement attribute of an update_attributes packet: `walk` the value without the sprint boost (the default plus the additive modifiers, e.g. the powder snow freeze), `current` the server's value. A protocol without modifiers (before 1.19.20) carries the additive part in `current` only (`inferBase`).
 - `function flagValue (value: unknown, name: string): boolean | undefined` -- A named flag of a decoded flags word: an object of booleans or a list of set names.
-- `function restatedFlags (params: Record<string, any>): StampedFlags | null` -- The actor flags a set_entity_data packet restates, and the box height it sends with a pose; null when neither.
+- `function restatedFlags (params: Record<string, any>): StampedFlags | null` -- The actor flags a set_entity_data packet restates, the box height it sends with a pose, and the box width of a size restated without the flags (an actor data dump's width, sent with its flags, sizes nothing: 1.21.132 and 1.26.51 pf_elytra_glide); null when none.

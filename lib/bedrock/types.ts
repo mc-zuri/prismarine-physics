@@ -352,6 +352,8 @@ export interface Settings {
   bubbleColumnDrag: BubbleDrag
   velocityEpsilon: number
   movementSpeedAttribute: string
+  // from 1.26.60: the boost a server movement attribute carries takes only on a player still sprinting
+  clientSprintBoost?: boolean
 }
 
 // How a bubble column moves the vertical velocity: down by `down` to at least `maxDown`, or up by `up` to at most
@@ -399,6 +401,11 @@ export interface Ctx {
   // before 1.26.20: the fast-math glide (a division by the horizontal length taken as a product with its reciprocal,
   // the lift's pull folded to lift x (0.75 x gravity) - gravity)
   glideFastMath?: boolean | undefined
+  // before 1.26.20: the fast-math boat (the right paddle's turn folded to one product, the heading in radians through
+  // the paired routine; the wave timer's twentieth by the double 0.05, the bobbing wave as half the sine plus 0.6)
+  boatFastMath?: boolean | undefined
+  // from 1.26.60: entering water no longer clears the logical sneak key
+  waterKeepsSneak?: boolean | undefined
   // 1.21.80: a swimmer's sprint also stops when the move no longer holds it
   swimSprintStopsOnMove?: boolean | undefined
   // 1.21.60: running into a wall does not stop the sprint

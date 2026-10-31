@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { exact, loadCrt, makePaired, makeScalar, makeSineTable, paired, scalar, sineTable } from '../../../../lib/bedrock/math/crt.ts'
+import { exact, loadCrt, makePaired, makePairedRadians, makeScalar, makeSineTable, paired, pairedRadians, scalar, sineTable } from '../../../../lib/bedrock/math/crt.ts'
 
 const f = Math.fround
 
@@ -74,5 +74,17 @@ describe('bedrock math/crt', () => {
     assert.deepStrictEqual(p.sinCosDeg(33), { sin: f(Math.sin(rad)), cos: f(Math.cos(rad)) })
     assert.strictEqual(p.sinDeg(33), f(Math.sin(rad)))
     assert.strictEqual(p.cosDeg(33), f(Math.cos(rad)))
+  })
+
+  it('computes the paired sine and cosine of radians, both lanes of the degree routine on its own radians', () => {
+    for (let deg = -720; deg <= 720; deg += 0.73) {
+      const d = f(deg)
+      assert.deepStrictEqual(pairedRadians(f(d * f(0.017453292))), paired.sinCosDeg(d), String(d))
+    }
+    // (below 2^-13 the angle and 1 - x^2 / 2, the zero's sign kept)
+    assert.deepStrictEqual(pairedRadians(-0), { sin: -0, cos: 1 })
+    assert.deepStrictEqual(pairedRadians(f(1e-4)), { sin: f(1e-4), cos: f(1 - f(f(f(1e-4) * f(1e-4)) * 0.5)) })
+    const r = f(1.3)
+    assert.deepStrictEqual(makePairedRadians(null)(r), { sin: f(Math.sin(r)), cos: f(Math.sin(f(r + f(Math.PI / 2)))) }, 'Math.sin stands in for the kernel')
   })
 })

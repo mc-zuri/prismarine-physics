@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { scalar } from '../../../../lib/bedrock/math/crt.ts'
+import { pairedRadians, scalar } from '../../../../lib/bedrock/math/crt.ts'
 import {
   applyBoatFriction, boatControl, boatFriction, newPaddle, paddleForces, paddleRowing, paddleWithForce, WATER_FRICTION
 } from '../../../../lib/bedrock/vehicle/boat.ts'
@@ -133,6 +133,19 @@ describe('bedrock vehicle/boat', () => {
       boatControl(motion, [paddle, stroke(0)], { invFriction: 1, inAir: true }, scalar)
       assert.deepStrictEqual([motion.yRotD, motion.vel.x], [0, 1])
       assert.ok(paddle.rowTime < 1)
+    })
+
+    it('in a fast-math build leaves equal paddles a turn, and heads in radians through the paired routine', () => {
+      const motion = { vel: { x: 0, y: 0, z: 0 }, yaw: 0, yRotD: 0 }
+      const force = f(2.9)
+      boatControl(motion, [stroke(force), stroke(force)], { invFriction: 1, inAir: false }, scalar, true)
+      // (the right paddle's turn is its force times 0.01375 x -3 as one constant: a float32 step from the left one's)
+      const turn = f(f(3 * f(force * f(0.01375))) + f(force * f(-3 * f(0.01375))))
+      assert.notStrictEqual(turn, 0)
+      assert.strictEqual(motion.yRotD, f(f(f(turn * f(1.6)) * 10) * 1), 'the slow start sharpens it')
+      const thrust = f(f(f(force * f(0.01375)) + f(force * f(0.01375))) * 1)
+      const { sin, cos } = pairedRadians(f(f(Math.PI / 2) - f(motion.yaw * f(0.017453292))))
+      assert.deepStrictEqual(motion.vel, { x: f(thrust * sin), y: 0, z: f(thrust * cos) })
     })
 
     it('resets an idle paddle', () => {

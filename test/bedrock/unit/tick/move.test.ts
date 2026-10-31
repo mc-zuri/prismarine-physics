@@ -69,7 +69,11 @@ describe('bedrock tick/move', () => {
   it('keeps a sneaker on the ground off the edge', () => {
     const world = worldOf({ '0,-1,0': 'stone' }, null)
     const s = start(world, player([1.2, 0, 0.5], { vel: new Vec3(0.3, 0, 0) }))
+    // (the clamp follows the logical sneak key, not the sneaking state)
     s.tick.sneaking = true
+    requestMove(s.c, s.entity, s.tick)
+    assert.strictEqual(s.tick.requested.x, f(0.3))
+    s.entity.bedrock.keys!.sneakDown = true
     requestMove(s.c, s.entity, s.tick)
     assert.ok(s.tick.requested.x < 0.3)
   })

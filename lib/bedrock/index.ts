@@ -103,6 +103,13 @@ export interface BedrockPhysics extends Settings {
   // whether the client simulates a boat its player steers (from 1.26.10; before, the server moves it, and the input
   // reports the rider): the caller's vehicle is then `predicted`
   predictsBoats: boolean
+  // whether the build is compiled with fast math (before 1.26.20): what follows the entities the server moves takes it
+  // (PredictedMovementOptions.fastMath)
+  fastMath: boolean
+  // whether the client follows the entities the server moves through the predicted-movement history (before 1.26.60);
+  // from 1.26.60 each move only sets where the entity's interpolator heads, three steps to it, from the next tick
+  // (PredictedMovementOptions.history)
+  followsHistory: boolean
 }
 
 // The box the coming tick senses liquids with: the kept box when current (resized to the pose height), else one built
@@ -154,17 +161,26 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   // (seen on 1.21.132's elytra glides, exact against the division and unfolded pull of 1.26.20 and 1.26.51; the other
   // fast-math builds, the paired-sine ones, unrecorded)
   const glideFastMath = !modernRules
+  // (1.26.10.4's boat control; 1.26.13.1's is the same code)
+  const boatFastMath = !modernRules
+  // (1.26.60.5's b_land_sneak_water)
+  const waterKeepsSneak = versionAtLeast(registry, 1, 26, 60)
   // (1.19.10 to 1.19.30: an upward column pushes 0.3 a cell inside it to at most 0.4, and 0.03 at its surface)
   if (versionAtLeast(registry, 1, 19, 10) && !versionAtLeast(registry, 1, 19, 40)) {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, boatFastMath, waterKeepsSneak, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)
   physics.predictsHorses = versionAtLeast(registry, 1, 26, 10)
   physics.predictsBoats = versionAtLeast(registry, 1, 26, 10)
+  physics.fastMath = !modernRules
+  // (1.26.60.5's recordings: a horse the server turned on the tick the player got on it starts the ride a third of the
+  // way there, protocol.horse_jump)
+  physics.followsHistory = !versionAtLeast(registry, 1, 26, 60)
+  physics.clientSprintBoost = versionAtLeast(registry, 1, 26, 60)
   // the input flags only older clients set
   const inputRules = { northJump: !versionAtLeast(registry, 1, 21, 0), table: trig.table }
   physics.playerAuthInput = (entity) => buildPlayerAuthInput(entity, physics.eyeHeight, inputRules)

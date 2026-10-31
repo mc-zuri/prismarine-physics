@@ -66,6 +66,30 @@ describe('bedrock network/predicted-movement', () => {
     assert.strictEqual(projectile.windowMs(), 60)
   })
 
+  it('stretches the window by the gap times 0.02 in a fast-math build, a millisecond short on some gaps', () => {
+    const modern = new PredictedMovement({ sequence: { next: 0 } })
+    const fast = new PredictedMovement({ sequence: { next: 0 }, fastMath: true })
+    for (const [gap, window, fastWindow] of [[150, 300, 300], [183, 366, 366], [216, 432, 431], [250, 500, 500]]) {
+      modern.runtime.intervals[1].current = gap!
+      fast.runtime.intervals[1].current = gap!
+      assert.deepStrictEqual([modern.windowMs(), fast.windowMs()], [window, fastWindow], String(gap))
+    }
+    assert.strictEqual(fast.clone().fastMath, true)
+  })
+
+  it('puts an entity without an interpolator where each lerp heads at once', () => {
+    const pm = new PredictedMovement({ sequence: { next: 0 }, interpolates: false })
+    let result = pm.tickNextPosition(0)
+    for (let t = 1; t <= 10; t++) {
+      pm.addMove(pos(t), { x: 0, y: 200 }, 0, false, packet(t))
+      result = pm.tickNextPosition(tick(t))
+    }
+    assert.deepStrictEqual(result, { outcome: 'interpolated', setPos: pos(8.5), setRot: { x: 0, y: -160 } })
+    assert.deepStrictEqual([pm.interpolator.positionSteps, pm.interpolator.rotationSteps], [0, 0])
+    assert.deepStrictEqual(pm.step(pos(8.5), { x: 0, y: -160 }).pos, pos(8.5), 'the step leaves it there')
+    assert.strictEqual(pm.clone().interpolates, false)
+  })
+
   it('needs a start item at or before the edge, or exactly two items', () => {
     const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(10) })
     pm.addMove(pos(0), rot, 0, false, packet(10))

@@ -1,7 +1,7 @@
 // A boat the player steers: the paddles from the rider's input, the friction of what the boat is in or on, and the
 // turn and thrust the paddles give. The move itself and the buoyancy are the vehicle tick's (tick/vehicle.ts).
 import { f } from '../math/float.ts'
-import type { Trig } from '../math/crt.ts'
+import { pairedRadians, type Trig } from '../math/crt.ts'
 import type { Block, Vec3Like, World, XZ } from '../types.ts'
 import { blockAt, blockFriction, blockName, blockShapes } from '../world/blocks.ts'
 import { isWaterName, liquidDepthOf, liquidSurfaceHeight } from '../world/liquids.ts'
@@ -133,9 +133,17 @@ export function applyBoatFriction (motion: BoatMotion, invFriction: number): voi
   motion.yRotD = f(invFriction * motion.yRotD)
 }
 
+// The fast-math builds' turn of the right paddle: its force times 0.01375 x -3 as one constant.
+const FOLDED_RIGHT_TURN = f(-3 * f(0.01375))
+const DEG_TO_RAD = f(0.017453292)
+const HALF_PI = f(Math.PI / 2)
+
 // The paddles' turn and thrust (none in the air; the left paddle turns right), a sharper turn from a near standstill,
-// the yaw, and the thrust along the new heading; the horizontal velocity takes the friction again.
-export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], friction: { invFriction: number, inAir: boolean }, trig: Trig): void {
+// the yaw, and the thrust along the new heading; the horizontal velocity takes the friction again. `fastMath`: the
+// builds before 1.26.20 turn by the right paddle's force times the folded constant, which leaves equal paddles a turn
+// of a few float32 steps (so the slow start's damping and a drifting yaw), and head in radians, pi/2 - yaw x pi/180,
+// through the paired routine, adding the thrust without the zero terms.
+export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], friction: { invFriction: number, inAir: boolean }, trig: Trig, fastMath = false): void {
   let turn = 0
   let thrust = 0
   for (const [i, paddle] of paddles.entries()) {
@@ -146,7 +154,7 @@ export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], fri
       continue
     }
     if (!friction.inAir) {
-      turn = f(turn + f(f(i === 0 ? 3 : -3) * angle))
+      turn = f(turn + (fastMath && i === 1 ? f(paddle.force * FOLDED_RIGHT_TURN) : f(f(i === 0 ? 3 : -3) * angle)))
       thrust = f(thrust + angle)
     }
     const rowTime = f(angle + paddle.rowTime)
@@ -160,6 +168,12 @@ export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], fri
   }
   motion.yRotD = f(f(f(turn * 10) + motion.yRotD) * friction.invFriction)
   motion.yaw = f(motion.yRotD + motion.yaw)
+  if (fastMath) {
+    const { sin, cos } = pairedRadians(f(HALF_PI - f(motion.yaw * DEG_TO_RAD)))
+    vel.x = f(f(f(thrust * sin) + vel.x) * friction.invFriction)
+    vel.z = f(f(f(thrust * cos) + vel.z) * friction.invFriction)
+    return
+  }
   const heading = f(90 - motion.yaw)
   const cosine = trig.cosDeg(heading)
   const sine = trig.sinDeg(heading)

@@ -111,6 +111,8 @@ export interface ActorFlags {
   overDescendableBlock?: boolean | undefined
   // the box height the server sent with a pose
   height?: number | undefined
+  // the box width the server restated (with the scale: an effect ending)
+  width?: number | undefined
 }
 
 // The actor flags a server restates.
@@ -119,7 +121,8 @@ export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding',
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
 // `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client
 // sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`),
-// before that rebuilds it too.
+// before that rebuilds it too. A restated width rebuilds the box around the position at that width, the same width or
+// not (1.21.132 pf_effects: the scale, width and height restated together without a pose).
 export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void {
   const st = stateOf(entity)
   for (const name of ACTOR_FLAG_NAMES) {
@@ -141,6 +144,13 @@ export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidt
         st.aabb.maxZ = f(entity.pos.z + half)
       }
     }
+  }
+  if (typeof flags.width === 'number' && st.aabb) {
+    const half = f(f(flags.width) * 0.5)
+    st.aabb.minX = f(entity.pos.x - half)
+    st.aabb.maxX = f(entity.pos.x + half)
+    st.aabb.minZ = f(entity.pos.z - half)
+    st.aabb.maxZ = f(entity.pos.z + half)
   }
 }
 

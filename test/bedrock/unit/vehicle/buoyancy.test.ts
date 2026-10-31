@@ -47,6 +47,14 @@ describe('bedrock vehicle/buoyancy', () => {
       assert.strictEqual(fast.timer, f(f(f(f(0.5) * 30) + 1) * f(0.05)))
     })
 
+    it('takes the twentieth by the double 0.05 in a fast-math build', () => {
+      const fast = boatBuoyancy()
+      advanceTimer(fast, { x: f(0.003), y: 0, z: 0 }, 0.5, true)
+      const speed = f(Math.sqrt(f(f(0.003) * f(0.003))))
+      assert.strictEqual(fast.timer, f((speed * 30 + 1) * 0.05))
+      assert.notStrictEqual(fast.timer, f((speed * 30 + 1) * f(0.05)))
+    })
+
     it('steps one a tick when bobbing', () => {
       const bob = { ...boatBuoyancy(), movementType: MovementType.Bobbing }
       advanceTimer(bob, { x: 5, y: 0, z: 5 }, 0)

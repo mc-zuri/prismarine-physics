@@ -136,7 +136,7 @@ export function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, ro
   applyBoatFriction(motion, friction.invFriction)
   if (friction.floating) boat.outOfControlTicks = 0
   else if (friction.resurfacing) boat.outOfControlTicks++
-  if (boat.outOfControlTicks <= OUT_OF_CONTROL_LIMIT) boatControl(motion, boat.paddles, friction, scalar)
+  if (boat.outOfControlTicks <= OUT_OF_CONTROL_LIMIT) boatControl(motion, boat.paddles, friction, scalar, !!ctx.boatFastMath)
   vehicle.yaw = motion.yaw
   boat.yRotD = motion.yRotD
   moveVehicle(ctx, vehicle)
@@ -145,10 +145,10 @@ export function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, ro
   boatBubbleColumns(ctx, vehicle, reach)
   // the honey blocks it is in slow it, as any entity
   honeySlide(vehicle.vel, vehicle.pos, f(vehicle.width ?? BOAT_WIDTH), honeyCellsIn(ctx.world, reach))
-  advanceTimer(boat.buoyancy, vehicle.vel, roll())
+  advanceTimer(boat.buoyancy, vehicle.vel, roll(), !!ctx.boatFastMath)
   const request = floatRequest(ctx.world, boat.buoyancy, vehicle.pos)
   if (boat.buoyancy.applyGravity) vehicle.vel.y = buoyancyGravity(vehicle.vel.y)
-  vehicle.vel.y = buoyancyFloat(boat.buoyancy, request, vehicle.pos, vehicle.vel.y)
+  vehicle.vel.y = buoyancyFloat(boat.buoyancy, request, vehicle.pos, vehicle.vel.y, !!ctx.boatFastMath)
 }
 
 // Bubble columns the moved boat is in (the cells of `box`), each with water (not air) above it: a downward one pulls

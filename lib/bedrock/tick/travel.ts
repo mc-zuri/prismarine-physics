@@ -270,7 +270,6 @@ function autoJumpLookAhead (ctx: Ctx, entity: Simulated, move: { x: number, z: n
   const toX = f(entity.vel.x + pos.x)
   const toZ = f(entity.vel.z + pos.z)
   let dirX = f(toX - pos.x)
-  const dirY = 0
   let dirZ = f(toZ - pos.z)
   let lengthSquared = f(f(dirX * dirX) + f(dirZ * dirZ))
   if (!(lengthSquared > AUTO_JUMP_STILL)) {

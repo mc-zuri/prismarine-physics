@@ -45,8 +45,9 @@ export function buoyancyFromData (json: string, into: Buoyancy = boatBuoyancy())
 }
 
 // The wave timer's step: one a tick when bobbing, else faster with the horizontal speed, ten times on a big wave
-// (`roll` is a uniform draw in [0, 1); a draw at or under the probability is a big wave).
-export function advanceTimer (buoyancy: Buoyancy, vel: Vec3Like, roll: number): void {
+// (`roll` is a uniform draw in [0, 1); a draw at or under the probability is a big wave). `fastMath`: the builds before
+// 1.26.20 take the twentieth by the double 0.05, not by the float 0.05 widened.
+export function advanceTimer (buoyancy: Buoyancy, vel: Vec3Like, roll: number, fastMath = false): void {
   if (buoyancy.movementType === MovementType.Bobbing) {
     buoyancy.timer = buoyancy.timer + 1
     return
@@ -55,7 +56,7 @@ export function advanceTimer (buoyancy: Buoyancy, vel: Vec3Like, roll: number): 
   // the timer is a double: the step is worked in double and only its twentieth is narrowed to float
   let step = speed * 30 + 1
   if (!(buoyancy.bigWaveProbability < roll)) step = step * buoyancy.bigWaveSpeed
-  buoyancy.timer = buoyancy.timer + f(step * 0.05000000074505806)
+  buoyancy.timer = buoyancy.timer + f(step * (fastMath ? 0.05 : 0.05000000074505806))
 }
 
 // Whether the entity at `pos` floats (in a liquid it floats in, below its surface, with no such liquid above) or has to
@@ -85,8 +86,9 @@ export function buoyancyGravity (vy: number): number {
 }
 
 // The float: the velocity keeps 0.7 and rises at most 0.05 toward the lift that brings the entity to the surface less
-// the wave. Returns the new vertical velocity, or the old one when nothing floats it.
-export function buoyancyFloat (buoyancy: Buoyancy, request: FloatRequest, pos: Vec3Like, vy: number): number {
+// the wave. Returns the new vertical velocity, or the old one when nothing floats it. `fastMath`: the builds before
+// 1.26.20 bob by half the sine of the timer times the double 0.3141592787825953, plus 0.6.
+export function buoyancyFloat (buoyancy: Buoyancy, request: FloatRequest, pos: Vec3Like, vy: number, fastMath = false): number {
   let surface: number
   let wave = 0
   if (request.canFloat) {
@@ -94,6 +96,7 @@ export function buoyancyFloat (buoyancy: Buoyancy, request: FloatRequest, pos: V
     const raw = f(f(f(buoyancy.baseBuoyancy - fraction) * f(0.9)) + f(0.1))
     surface = raw > 1 ? 1 : raw > 0 ? raw : 0
     if (buoyancy.movementType === MovementType.Waves) wave = f(f(f(Math.sin(buoyancy.timer)) + 1) * f(0.035))
+    else if (buoyancy.movementType === MovementType.Bobbing && fastMath) wave = f(f(f(Math.sin(buoyancy.timer * 0.3141592787825953)) * f(0.5)) + f(0.6))
     else if (buoyancy.movementType === MovementType.Bobbing) wave = f(f(f(Math.sin(buoyancy.timer * f(0.31415927))) + f(1.2)) * f(0.5))
     if (surface === 0) return vy
   } else if (request.needToResurface) {

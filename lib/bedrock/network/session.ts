@@ -161,7 +161,8 @@ export class BedrockSession {
       state.bigWaveRoll = () => rolls[next++] ?? CALM_ROLL
     }
     this.physics.simulatePlayer(state, this.world)
-    state.bigWaveRoll = roll
+    if (roll) state.bigWaveRoll = roll
+    else delete state.bigWaveRoll
   }
 
   // Files the tick's frame, runs `before(state)`, then the packets due on this tick, then the simulation, and keeps
@@ -324,6 +325,8 @@ export class BedrockSession {
       if (frame && known === value) continue
       ;(changed as Record<string, unknown>)[name] = value
     }
+    // (a width sizes the box again whether or not it is the one the player has)
+    if (flags.width !== undefined) changed.width = flags.width
     if (!Object.keys(changed).length) return
     this.physics.setActorFlags(state, changed)
     // the tick's frame is taken after the packets that land between ticks: a later restatement compares with this
@@ -368,8 +371,13 @@ export class BedrockSession {
       case 'move_entity_delta': {
         if (!sameId(params.runtime_entity_id, this.localRuntimeId)) return false
         // (the axes it leaves out are the last ones the server sent; the local player follows it only when it carries a
-        // force bit, 7 or 8, and bit 9 marks the move to be completed)
-        const header = typeof params.flags === 'number' ? params.flags : Number(params.flags?._value ?? 0)
+        // force bit, 7 or 8, and bit 9 marks the move to be completed. A decoder that reads the header's bits as fields
+        // (1.26.60's) gives the axes it carries and force_move, force_move_local_entity and force_completion: 1.26.60.5
+        // n_piston_push, the piston's push of the player)
+        const header = params.flags !== undefined
+          ? (typeof params.flags === 'number' ? params.flags : Number(params.flags?._value ?? 0))
+          : (typeof params.x === 'number' ? 1 : 0) | (typeof params.y === 'number' ? 2 : 0) | (typeof params.z === 'number' ? 4 : 0) |
+            (params.force_move ? 0x80 : 0) | (params.force_move_local_entity ? 0x100 : 0) | (params.force_completion ? 0x200 : 0)
         const axis = (bit: number, value: unknown, last: number | undefined): number | undefined => (header & (1 << bit)) !== 0 && typeof value === 'number' ? value : last
         const last = this.lastServerMove
         const merged = { x: axis(0, params.x, last?.x), y: axis(1, params.y, last?.y), z: axis(2, params.z, last?.z) }
@@ -482,10 +490,13 @@ export function flagValue (value: unknown, name: string): boolean | undefined {
   return undefined
 }
 
-// The actor flags a set_entity_data packet restates, and the box height it sends with a pose; null when neither.
+// The actor flags a set_entity_data packet restates, the box height it sends with a pose, and the box width of a size
+// restated without the flags (an actor data dump's width, sent with its flags, sizes nothing: 1.21.132 and 1.26.51
+// pf_elytra_glide); null when none.
 export function restatedFlags (params: Record<string, any>): StampedFlags | null {
   const out: StampedFlags = { tick: Number(params.tick) }
   let found = false
+  const sized = !(params.metadata || []).some((item: { key: string }) => item.key === 'flags')
   for (const item of params.metadata || []) {
     if (item.key === 'flags' || item.key === 'flags_extended') {
       const raw = item.key === 'flags_extended' ? rawWord(item.value) : undefined
@@ -498,6 +509,9 @@ export function restatedFlags (params: Record<string, any>): StampedFlags | null
       }
     } else if (item.key === 'boundingbox_height' && typeof item.value === 'number') {
       out.height = item.value
+      found = true
+    } else if (item.key === 'boundingbox_width' && typeof item.value === 'number' && sized) {
+      out.width = item.value
       found = true
     }
   }

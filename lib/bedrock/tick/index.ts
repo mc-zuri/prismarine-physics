@@ -133,7 +133,7 @@ function bigWaveRoll (entity: Simulated): (() => number) | undefined {
 export function simulatePlayer (ctx: Ctx, player: Player): Player {
   const { tick, entity } = beginTick(ctx, player)
   const lastMove = entity.bedrock.input?.move ?? { x: 0, z: 0 }
-  readInput(entity, tick)
+  readInput(entity, tick, !!ctx.waterKeepsSneak)
   if (!ctx.autoJumpAnyStep) autoJumpInWater(ctx, entity, tick, lastMove)
   // (the auto jump the last move asked for is this tick's: taken by readInput; a tick that does not move asks for none)
   entity.bedrock.autoJumpNext = false

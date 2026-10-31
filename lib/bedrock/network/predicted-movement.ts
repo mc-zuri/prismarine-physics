@@ -88,6 +88,13 @@ export interface PredictedMovementOptions {
   sequence?: SequenceCounter;
   // when the component was made (the spawn's packet): RuntimePredictionData::reset stamps it as the last move and motion
   time?: number;
+  // the entity has a MovementInterpolatorComponent (default): without one Actor::lerpTo sets its position and rotation
+  // where each lerp heads at once
+  interpolates?: boolean;
+  // the fast-math builds before 1.26.20: the window's gap over 50 ms is taken as the gap times 0.02
+  fastMath?: boolean;
+  // the client keeps the history (default): without it (from 1.26.60) each move only sets where the interpolator heads
+  history?: boolean;
 }
 
 // The entity a tick of the prediction reads and moves: its position, rotation and head yaw, and whether it has the
@@ -147,6 +154,9 @@ const isBefore = (item: HistoryItem, than: HistoryItem): boolean => item.time < 
 export class PredictedMovement {
   windowTicks: number;
   predicts: boolean;
+  interpolates: boolean;
+  fastMath: boolean;
+  history: boolean;
   sequence: SequenceCounter;
   // mDisableConditions: bit 0 while the client simulates the entity itself (a boat its rider steers), bit 1 while the
   // service is off
@@ -170,13 +180,16 @@ export class PredictedMovement {
   constructor(options: PredictedMovementOptions = {}) {
     this.windowTicks = options.windowTicks ?? 2;
     this.predicts = !!options.predicts;
+    this.interpolates = options.interpolates ?? true;
+    this.fastMath = !!options.fastMath;
+    this.history = options.history ?? true;
     this.sequence = options.sequence ?? GLOBAL_SEQUENCE;
     this.runtime.lastMoveTime = this.runtime.lastMotionTime = options.time ?? 0;
   }
 
   // A copy that shares nothing with this one but the sequence counter.
   clone(): PredictedMovement {
-    const copy = new PredictedMovement({ windowTicks: this.windowTicks, predicts: this.predicts, sequence: this.sequence });
+    const copy = new PredictedMovement({ windowTicks: this.windowTicks, predicts: this.predicts, interpolates: this.interpolates, fastMath: this.fastMath, history: this.history, sequence: this.sequence });
     const items = new Map<HistoryItem, HistoryItem>();
     const item = (it: HistoryItem | null): HistoryItem | null => {
       if (!it) return null;
@@ -201,7 +214,7 @@ export class PredictedMovement {
 
   // Whether a packet's move or motion goes into the history (the service is on and nothing disables it).
   get accepting(): boolean {
-    return this.disabled === 0;
+    return this.history && this.disabled === 0;
   }
 
   // The stamp an item gets against the newest one: never earlier, with the gap (ms) and whether it went back.
@@ -283,6 +296,7 @@ export class PredictedMovement {
 
   // The entity's spawn (AddActor): its position as a spawn's move, then its velocity as a motion.
   addActor(pos: Vec3Like, rot: Rot2, headYaw: number, velocity: Vec3Like, time: number): void {
+    if (!this.history) return;
     this.push(this.moveItem(pos, rot, headYaw, false, true, time));
     this.push(this.motionItem(velocity, false, time));
     this.updateRuntime();
@@ -315,13 +329,15 @@ export class PredictedMovement {
   // One tick of PredictedMovementSystem for the entity at `now` (the tick's clock read). `clientPredicted`: its rider
   // simulates it (the history is reset); `playerControl`: its rider controls it though the server moves it. The tick
   // after the client stopped simulating it, its own position goes into the history first. Returns what the lerp
-  // decided, and the position a spawn's first lerp puts the entity on.
-  tick(now: number, entity: FollowedEntity, clientPredicted = false, playerControl = false): { outcome: PredictionOutcome; setPos?: Vec3Like } {
+  // decided, and the position a spawn's first lerp puts the entity on (or, without an interpolator, the position and
+  // rotation the lerp put it on).
+  tick(now: number, entity: FollowedEntity, clientPredicted = false, playerControl = false): { outcome: PredictionOutcome; setPos?: Vec3Like; setRot?: Rot2 } {
     if (clientPredicted) {
       this.reset(now);
       return { outcome: 'disabled' };
     }
     this.playerControl = playerControl;
+    if (!this.history) return { outcome: 'disabled' };
     if (this.disabled & 1) {
       this.disabled &= ~1;
       const rot = { x: quantiseAngle(entity.rot.x), y: quantiseAngle(entity.rot.y) };
@@ -335,7 +351,7 @@ export class PredictedMovement {
 
   // PredictedMovementComponent::tickNextPosition: the intervals step, the lerp is decided, and the history before the
   // last completed item is dropped.
-  tickNextPosition(now: number): { outcome: PredictionOutcome; setPos?: Vec3Like } {
+  tickNextPosition(now: number): { outcome: PredictionOutcome; setPos?: Vec3Like; setRot?: Rot2 } {
     for (const interval of this.runtime.intervals) {
       const step = ++interval.step;
       if (step < 3) interval.current = interval.start + Math.trunc(f(f(interval.end - interval.start) * f(step / 3)));
@@ -363,7 +379,7 @@ export class PredictedMovement {
     const gap = this.predicts ? this.runtime.pairGap : this.runtime.intervals[1].current;
     let scale = 0;
     if (gap !== 0) {
-      const scaled = f(f(gap | 0) / 50);
+      const scaled = this.fastMath ? f(f(gap | 0) * f(0.02)) : f(f(gap | 0) / 50);
       scale = scaled > 8 ? 8 : Math.max(scaled, 1);
     }
     return Math.max(base, Math.trunc(f(f(base) * scale)));
@@ -371,7 +387,7 @@ export class PredictedMovement {
 
   // _tryInterpolate: the newest item at or before the window's edge starts the lerp and the first one after it at or
   // past the edge ends it; the factor is how far the edge is between them, in whole milliseconds.
-  private tryInterpolate(now: number): { outcome: PredictionOutcome; setPos?: Vec3Like } {
+  private tryInterpolate(now: number): { outcome: PredictionOutcome; setPos?: Vec3Like; setRot?: Rot2 } {
     const items = this.items;
     const at = (i: number): HistoryItem => items[i]!;
     const floor = this.lastStart ? this.lastStart.time : -Infinity;
@@ -450,19 +466,21 @@ export class PredictedMovement {
       if (end.addedActor && this.pending.length && this.pending[0] === end.seq) this.pending.shift();
       setPos = { ...start.pos };
     }
-    // Actor::lerpTo: three steps to the lerped point (the head yaw only for a mob, which this does not follow)
+    // Actor::lerpTo: three steps to the lerped point (the head yaw only for a mob, which this does not follow); without
+    // an interpolator, the point itself (Actor::setPos, then setRot)
     const it = this.interpolator;
     it.pos = { x: f(start.pos.x + dx), y: f(start.pos.y + dy), z: f(start.pos.z + dz) };
     it.rot = { x: f(start.rot.x + dPitch), y: f(start.rot.y + dYaw) };
     it.headYaw = 0;
     it.headYawSteps = 0;
-    it.positionSteps = 3;
-    it.rotationSteps = 3;
+    it.positionSteps = this.interpolates ? 3 : 0;
+    it.rotationSteps = this.interpolates ? 3 : 0;
     this.lerpedHeadYaw = f(start.headYaw + dHead);
     this.count((start.motion ? 2 : 0) + (end.motion ? 1 : 0));
     this.completedSeq = start.seq + (f(factor + f(1.1920929e-7)) < 1 ? 0 : 1);
     this.lastStart = start;
     this.lastEnd = end;
+    if (!this.interpolates) return { outcome: 'interpolated', setPos: { ...it.pos }, setRot: { x: wrapDegrees(it.rot.x), y: wrapDegrees(it.rot.y) } };
     return setPos ? { outcome: 'interpolated', setPos } : { outcome: 'interpolated' };
   }
 

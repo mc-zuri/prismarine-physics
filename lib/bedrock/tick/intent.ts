@@ -23,14 +23,15 @@ function storedSneakingFactor (entity: Simulated): number {
 }
 
 // Cooks the control state into the tick's input.
-export function readInput (entity: Simulated, tick: TickState): void {
+export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false): void {
   const st = entity.bedrock
   // The client's gameplay input mode (spectator, flying, swimming, in water, else normal; the scaffolding mode, between
   // swimming and in water, is not told apart). A change to spectator, flying or in water clears the logical sneak key
   // only: a sneak key held then does not set it again until it is let go and pressed anew, though its raw level and
-  // edges carry on (ClientInputUpdateSystem; bedrock-engine-v4)
+  // edges carry on (ClientInputUpdateSystem; bedrock-engine-v4). From 1.26.60 in water no longer does (1.26.60.5's
+  // b_land_sneak_water: the player lands in the pool still sneaking).
   const mode = entity.gameMode === 'spectator' ? 'spectator' : tick.flying ? 'flying' : st.swimming ? 'swimming' : entity.isInWater ? 'inWater' : 'normal'
-  if (st.inputMode !== undefined && mode !== st.inputMode && (mode === 'spectator' || mode === 'flying' || mode === 'inWater')) st.sneakCleared = true
+  if (st.inputMode !== undefined && mode !== st.inputMode && (mode === 'spectator' || mode === 'flying' || (mode === 'inWater' && !waterKeepsSneak))) st.sneakCleared = true
   st.inputMode = mode
   const input = cook(tick.control, st.keys, {
     flying: tick.flying,
