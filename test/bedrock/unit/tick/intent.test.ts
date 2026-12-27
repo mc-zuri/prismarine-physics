@@ -23,6 +23,15 @@ describe('bedrock tick/intent', () => {
     assert.deepStrictEqual(tick.travel, { x: 0, z: f(f(0.30000001) * f(0.98)) })
   })
 
+  it('lets a screen take the sneak key: the input goes on sneaking until it is gone', () => {
+    const p = player(undefined, { control: { sneak: true } })
+    const ticks = [{ sneak: true }, { sneak: true, screen: true }, { screen: true }, {}].map(control => {
+      const { entity } = start(FLAT, Object.assign(p, { control }))
+      return [entity.bedrock.input!.sneaking, entity.bedrock.keys!.sneakDown, entity.bedrock.keys!.sneakCurrent]
+    })
+    assert.deepStrictEqual(ticks, [[true, true, true], [true, false, true], [true, false, false], [false, false, false]])
+  })
+
   it('starts a sprint and puts the boost on the movement attribute', () => {
     const p = player(undefined, { control: { forward: true, sprint: true }, attributes: { [KEY]: { base: 0.1, current: 0.1 } } })
     const { c, tick, entity } = start(FLAT, p)

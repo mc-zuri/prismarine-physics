@@ -81,6 +81,8 @@ export interface Control {
   jump?: boolean | undefined
   sneak?: boolean | undefined
   sprint?: boolean | undefined
+  // a screen has the keys
+  screen?: boolean | undefined
   raw?: RawKeys | undefined
   analogMoveVector?: Partial<XZ> | undefined
   moveVector?: Partial<XZ> | undefined

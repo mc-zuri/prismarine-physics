@@ -33,6 +33,8 @@ export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak =
   const mode = entity.gameMode === 'spectator' ? 'spectator' : tick.flying ? 'flying' : st.swimming ? 'swimming' : entity.isInWater ? 'inWater' : 'normal'
   if (st.inputMode !== undefined && mode !== st.inputMode && (mode === 'spectator' || mode === 'flying' || (mode === 'inWater' && !waterKeepsSneak))) st.sneakCleared = true
   st.inputMode = mode
+  // a screen takes the sneak key in the same way, and leaves the input's own sneaking flag as it was until it is gone
+  if (tick.control.screen) st.sneakCleared = true
   const input = cook(tick.control, st.keys, {
     flying: tick.flying,
     wasInWater: entity.isInWater,
@@ -46,6 +48,7 @@ export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak =
   if (entity.usingItem && !entity.vehicle) input.move = usingItemMove(input.move)
   // (from 1.21.0, an auto jump the last move asked for holds the jump key this tick)
   if (st.autoJumpNext) input.jumping = true
+  if (tick.control.screen) input.sneaking = !!st.input?.sneaking
   st.keys = input.keys
   st.input = input
   tick.travel = travelInput(input)
