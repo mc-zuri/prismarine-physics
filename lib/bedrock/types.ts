@@ -146,6 +146,8 @@ export interface BedrockState {
   // whether the last tick was spent in a vehicle, and where the rider was at its start
   riding?: boolean | undefined
   seatedAt?: Vec3Like | undefined
+  // where the last tick left the box of a boat's rider
+  boxedAt?: Vec3Like | undefined
   crawling?: boolean | undefined
   gliding?: boolean | undefined
   // the glide flag as the engine last wrote it to entity.elytraFlying, to notice a caller's change
