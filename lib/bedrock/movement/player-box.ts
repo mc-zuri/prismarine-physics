@@ -25,9 +25,9 @@ export function boxAround (position: Vec3Like, dimensions: Dimensions): BoxLike 
   }
 }
 
-// Whether the box was last built or moved at the player's current position.
+// Whether there is a box, last built or moved at the player's current position.
 export function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): boolean {
-  return !!(st && st.anchor && st.anchor.x === pos.x && st.anchor.y === pos.y && st.anchor.z === pos.z)
+  return !!(st && st.aabb && st.anchor && st.anchor.x === pos.x && st.anchor.y === pos.y && st.anchor.z === pos.z)
 }
 
 // The box at `height`: resized around the position on a pose change (the feet stay, x and z rebuilt in float32 from

@@ -6,7 +6,7 @@
 import { Vec3 } from 'vec3'
 import { Box } from '../math/box.ts'
 import { f } from '../math/float.ts'
-import { DEG_TO_RAD, lerpRotation, pitchOf, tableCosRad, tableSinDeg, wrapDegrees, yawOf } from '../math/rotation.ts'
+import { DEG_TO_RAD, lerpRotation, pitchOf, tableCosRad, tableSinDeg, tableSinRad, wrapDegrees, yawOf } from '../math/rotation.ts'
 import { moveWithCollisions } from '../movement/auto-step.ts'
 import type { SweepReport } from '../movement/collision.ts'
 import { moveRelative } from '../movement/travel.ts'
@@ -160,14 +160,14 @@ export function horseBox (vehicle: Vehicle): Box {
 }
 
 // Where the rider sits: on a rearing horse, moved back from the horse's centre (not the seat) by 0.7 and up by 0.15,
-// times how far it had reared, back along the rotation the client drew it at (Horse::getNewPassengerPos; the sine's
-// table index from the degrees, as the client's); else the seat. (A dismount still looks for its spot around the seat.)
+// times how far it had reared, back along the rotation the client drew it at (Horse::getNewPassengerPos; the sine and
+// the cosine from the table by the radians); else the seat. (A dismount still looks for its spot around the seat.)
 export function riderSeat (vehicle: Vehicle, seat: Vec3, table?: Float32Array): Vec3 {
   const anim = vehicle.horse?.standAnimO ?? 0
   if (!(anim > 0)) return seat
   const horizontal = f(STAND_BACK * anim)
   const yaw = vehicle.renderYaw ?? vehicle.yaw
-  return new Vec3(f(vehicle.pos.x + f(tableSinDeg(yaw, table) * horizontal)), f(seat.y + f(STAND_RISE * anim)), f(vehicle.pos.z + f(-horizontal * tableCosRad(f(yaw * DEG_TO_RAD), table))))
+  return new Vec3(f(vehicle.pos.x + f(tableSinRad(f(yaw * DEG_TO_RAD), table) * horizontal)), f(seat.y + f(STAND_RISE * anim)), f(vehicle.pos.z + f(-horizontal * tableCosRad(f(yaw * DEG_TO_RAD), table))))
 }
 
 // How far a horse has reared, each tick: toward 1 while it rears, else back toward 0 (and it may no longer slide on).

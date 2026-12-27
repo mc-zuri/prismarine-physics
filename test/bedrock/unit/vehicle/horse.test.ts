@@ -104,6 +104,10 @@ describe('bedrock vehicle/horse', () => {
     const v = horse({ yaw: 0, horse: { ...newHorseState(), standAnimO: 1 } })
     const seat = riderSeat(v, seatPosition(v))
     assert.deepStrictEqual([seat.x, seat.y, seat.z], [0.5, f(f(2.32001) + f(0.15)), f(0.5 - f(0.7))])
+    // one step of the wire's angles: an index of -1 into the sine table
+    const turned = horse({ yaw: 0, renderYaw: -0.0054931640625, horse: { ...newHorseState(), standAnimO: 1 } })
+    turned.pos.x = -20.49759292602539
+    assert.strictEqual(riderSeat(turned, seatPosition(turned)).x, -20.49765968322754)
     const calm = horse({ yaw: 0 })
     assert.deepStrictEqual(riderSeat(calm, seatPosition(calm)), seatPosition(calm))
   })

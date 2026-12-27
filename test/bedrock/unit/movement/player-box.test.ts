@@ -19,7 +19,8 @@ describe('bedrock movement/player-box', () => {
   it('knows whether the box was built at the current position', () => {
     assert.ok(!boxIsCurrent(undefined, { x: 0, y: 0, z: 0 }))
     assert.ok(!boxIsCurrent({}, { x: 0, y: 0, z: 0 }))
-    const st: BedrockState = { anchor: new Vec3(1, 2, 3) }
+    assert.ok(!boxIsCurrent({ anchor: new Vec3(1, 2, 3) }, { x: 1, y: 2, z: 3 }), 'no box: a dismount took it')
+    const st = { aabb: {}, anchor: new Vec3(1, 2, 3) } as BedrockState
     assert.ok(boxIsCurrent(st, { x: 1, y: 2, z: 3 }))
     assert.ok(!boxIsCurrent(st, { x: 1, y: 2.5, z: 3 }))
     assert.ok(!boxIsCurrent(st, { x: 1.5, y: 2, z: 3 }))

@@ -186,6 +186,11 @@ describe('bedrock tick/vehicle', () => {
     const taken = player([0.5, 1, 0.5], { vehicle, vel: new Vec3(0.1, 0, 0), bedrock: { aabb: {} } as any })
     dismount(ctx(FLAT), taken, false)
     assert.deepStrictEqual([taken.pos.x, taken.pos.y, taken.pos.z, taken.vel.x, taken.vehicle, taken.bedrock!.aabb], [0.5, 1, 0.5, 0, undefined, undefined])
+    // its box was where it sits: it is rebuilt there in the next tick
+    const still = player([0.5, 1, 0.5], { vehicle, bedrock: { aabb: {}, anchor: new Vec3(0.5, 1, 0.5) } as any })
+    dismount(ctx(FLAT), still, false)
+    simulatePlayer(ctx(FLAT), still)
+    assert.strictEqual(still.bedrock!.aabb!.minY, still.pos.y)
   })
 
   it('dismounts beside the seat, at rest, the box rebuilt; not riding, nothing', () => {
