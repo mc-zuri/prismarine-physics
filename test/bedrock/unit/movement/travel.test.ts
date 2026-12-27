@@ -50,6 +50,16 @@ describe('bedrock movement/travel', () => {
       assert.strictEqual(walkSpeed(bare, S), f(0.1 * f(1.3)))
     })
 
+    it('forgets the effects at a sprint before 1.19.20, until the server sends the speed', () => {
+      const p = withAttribute({ base: 0.1, current: 0.1 }) as Player & { bedrock: {} }
+      setSprintBoost(p, S, true)
+      assert.ok(!p.bedrock.effectsForgotten)
+      setSprintBoost(p, { ...S, sprintForgetsEffects: true }, true)
+      assert.strictEqual(p.bedrock.effectsForgotten, true)
+      setMovementAttribute(p, S, { base: 0.1, current: 0.13 })
+      assert.strictEqual(p.bedrock.effectsForgotten, false)
+    })
+
     it('installs a server attribute, reading the boost from its current value', () => {
       const p = player()
       setMovementAttribute(p, S, { base: 0.1, current: 0.13 })

@@ -237,17 +237,20 @@ export class BedrockSession {
   // A mob effect on the player (its level; 0 when removed). It takes effect on the frame after its stamp (unstamped,
   // on the tick it lands on): a frame already simulated is simulated again with it, and every tick since, when it
   // changes the effect the player has now; a frame to come picks it up when it is simulated. The client counts its
-  // duration down itself: it lasts through the tick before that frame plus its duration.
+  // duration down itself: it lasts through the tick before that frame plus its duration, an unstamped one a tick less (1.19.80.2 pf_effects).
   effect (state: Player, effect: StampedEffect): void {
     const frame = effect.tick > 0 ? effect.tick + 1 : this.rewind.current
     const timed = effect.level > 0 && typeof effect.duration === 'number' && effect.duration >= 0
     const events = this.effects.get(effect.field) || []
     const before = [...events]
     const at = events.findIndex(event => event.frame > frame)
-    events.splice(at < 0 ? events.length : at, 0, { frame, level: effect.level, end: timed ? frame - 1 + effect.duration! : undefined })
+    events.splice(at < 0 ? events.length : at, 0, { frame, level: effect.level, end: timed ? frame - (effect.tick > 0 ? 1 : 2) + effect.duration! : undefined })
     // what came before the history can no longer be simulated again: only the last such event still counts
     while (events.length > 1 && events[1]!.frame <= this.rewind.current - this.rewind.history) events.shift()
     this.effects.set(effect.field, events)
+    // an attribute that lands with it is read with the effect it has
+    const level = effectLevel(events, this.rewind.current)
+    if (level !== undefined) state[effect.field] = level
     // it asks for the ticks since its frame to be simulated again only when it changes the effect as it stands now (an
     // effect it adds is absent or at another level, one it removes is still there); a refresh, or the removal of one
     // that ran out, just joins the history, for a later rewind to pick up

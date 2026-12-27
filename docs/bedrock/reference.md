@@ -57,7 +57,7 @@ One tick of a Bedrock player, as a sequence of steps. Each step lives in its own
 The velocity after the move: gravity, drag and friction for the travel type, levitation, and the pushes that act on the moved player (bubble columns, standing on slime or honey).
 
 - `function applyFriction (v: number, k: number): number` -- A velocity component scaled by the friction. One within 2^-23 of zero is scaled by zero instead, which keeps its sign; a NaN stays a NaN.
-- `function levitate (vel: Vec3Like, level: number): void` -- Levitation damps the vertical velocity to 0.8 and adds 0.01 per level.
+- `function levitate (vel: Vec3Like, level: number, lerps = false): void` -- Levitation damps the vertical velocity to 0.8 and adds 0.01 per level; before 1.20.60 (`lerps`) a fifth of the way to 0.05 per level.
 - `function horizontalFriction (entity: Simulated, tick: TickState): void` -- The horizontal friction: the ground block's slipperiness when the tick started on the ground (else 1), times the hover's override when flying, times 0.91.
 - `function bounceGravity (gravity: number, bounce: { pre: number, post: number }, vy: number): number` -- The gravity of a landing tick on slime: the part of the fall spent travelling to the block is not charged again.
 - `function gravityOf (vy: number, slowFalling: boolean, gravity: number, slowFallingGravity: number): number` -- The gravity of a tick on land: slow falling's 0.01 while falling, else the full 0.08.
@@ -65,10 +65,10 @@ The velocity after the move: gravity, drag and friction for the travel type, lev
 - `function verticalDecay (vy: number): number` -- The vertical velocity keeps 0.98 of itself each tick on land.
 - `function lavaDrag (vel: Vec3Like): void` -- Lava halves the velocity on every axis.
 - `function lavaGravity (vy: number): number` -- Gravity in lava: 0.02.
-- `function waterDrag (vel: Vec3Like, sprinting: boolean, depthStrider: number, swimSpeedMultiplier = 1): void` -- Water keeps 0.8 of the vertical velocity and of the horizontal (0.9 sprinting), the horizontal lerped toward 0.546 by the Depth Strider level over 3 unless a dolphin's boost multiplies the swim speed.
+- `function waterDrag (vel: Vec3Like, sprinting: boolean, depthStrider: number, swimSpeedMultiplier = 1, dividesLast = false): void` -- Water keeps 0.8 of the vertical velocity and of the horizontal (0.9 sprinting), the horizontal lerped toward 0.546 by the Depth Strider level over 3 unless a dolphin's boost multiplies the swim speed.
 - `function waterGravity (vy: number, swimming: boolean): number` -- A player not swimming sinks 0.005 each tick in water.
-- `function lavaVelocity (entity: Simulated): void` -- In lava: the drag, then levitation or lava gravity.
-- `function waterVelocity (entity: Simulated, tick: TickState): void` -- In water: the drag (Depth Strider halved off the ground), then levitation or the sink.
+- `function lavaVelocity (entity: Simulated, ctx: Partial<Ctx> = {}): void` -- In lava: the drag, then levitation or lava gravity.
+- `function waterVelocity (entity: Simulated, tick: TickState, ctx: Partial<Ctx> = {}): void` -- In water: the drag (Depth Strider halved off the ground), then levitation or the sink.
 - `function landVelocity (ctx: Ctx, entity: Simulated, tick: TickState): void` -- On land: gravity (none while descending scaffolding, the bounce-corrected gravity on a slime landing, levitation instead when levitating), the vertical decay, then the friction. A climb on push replaces gravity and the decay.
 - `function flightVelocity (entity: Simulated, tick: TickState): void` -- A flyer: the vertical drag (0.6), then the flying friction (the hover's override when it set one).
 - `function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The velocity after the move for the travel type: a glider only levitates, a flyer has its drag, else lava, water or land.
@@ -111,7 +111,7 @@ Dolphin's Grace in the tick: the look for dolphins and the swim speed multiplier
 
 What the player wants this tick: the input, the sprint, and the pose (swimming, flying, gliding, sneaking, crawling), each decided from the input and the previous tick's state.
 
-- `function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false): void` -- Cooks the control state into the tick's input.
+- `function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false, sneakFactorFresh = false): void` -- Cooks the control state into the tick's input.
 - `function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): SprintRequest` -- The sprint decision, the sprint boost on the movement attribute, and the jumping flag the next tick's sprint decision reads. Starts the tick's action set.
 - `function decideRiderSprint (ctx: Ctx, entity: Simulated): void` -- A rider's sprint decision (SetRequestSprintTriggerSystem, IntentSprintTriggerSystem): allowed only from the controlling seat of a vehicle that can sprint, never limited by hunger; it starts and stops as on foot.
 - `function poseRoom (ctx: Ctx, entity: Simulated): Room` -- The room the box has to stand, sneak and crawl, among the blocks only (PlayerBoundingBoxStateUpdateSystem asks the block source's collision shapes: a boat over the player's head does not make it sneak).
@@ -135,7 +135,7 @@ The move: the velocity becomes a requested move (slowed down inside cobweb, powd
 
 The riptide spin of the tick: a requested launch, then the spin's end rules, both before the pose is decided.
 
-- `function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array, yawByDegrees = false): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out. `yawByDegrees`: before 1.26.20 the launch's yaw is looked up by the degrees.
+- `function spinAttack (entity: Simulated, tick: TickState, table?: Float32Array, yawByDegrees = false, pitchByDegrees = false, scalesOnce = false): void` -- A launch requested by the caller (`riptideLaunch`, the trident's Riptide level, consumed here) adds the riptide impulse unless the player is immobile, and starts the spin. The spin then counts a tick: the mobs the caller reports hit (`spinHits`, consumed) bounce the velocity back and end it, as do the previous move's wall and running out. `yawByDegrees`: before 1.26.20 the launch's yaw is looked up by the degrees.
 
 ### `tick/state.ts`
 
@@ -156,7 +156,8 @@ The travel of the tick: gliding, or the fly controls, the jump and the input's p
 
 - `function isGliding (entity: Simulated): boolean` -- Gliding this tick: the glide flag, out of water, lava and climbables.
 - `function useFirework (entity: Simulated): void` -- A firework rocket used this tick (consumed) while gliding gives the glide boost its client length.
-- `function glideTick (entity: Simulated, table?: Float32Array, fastMath = false): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
+- `function hasRocket (entity: Simulated): boolean`
+- `function glideTick (entity: Simulated, table?: Float32Array, fastMath = false, push: 'before' | 'within' | 'after' = 'within'): void` -- One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts down two a tick.
 - `function flightControls (ctx: Ctx, entity: Simulated): void` -- The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is creative's in creative (and in an unknown game mode).
 - `function jumpFromGround (ctx: Ctx, entity: Simulated, tick: TickState): void` -- A jump from the ground, when the cooldown allows: the cooldown restarts, then -- unless the player stands on powder snow -- the impulse (only ever raising the vertical velocity), the start-jumping action, and, while sprinting, the push along the facing.
 - `function jump (ctx: Ctx, entity: Simulated, tick: TickState): void` -- The jump of the tick, in the client's order: a held jump in the swim pose holds still; on a ladder or vine it climbs at 0.2 (in water too: the sink on the sneak key runs first and the climb replaces it), and a fresh press in scaffolding climbs; in a liquid it rises (and the sneak key sinks in water); on the ground it jumps.
@@ -274,6 +275,7 @@ Creative flight and elytra gliding: the double-tap fly toggle, the glide start /
 Elytra gliding, operation for operation: lift from the pitch, fall speed traded for forward speed while descending, the nose-down dive, steering a tenth of the way toward the entry speed along the look direction, the firework boost, then the drag.
 
 - `function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFalling: boolean, fireworkBoost: boolean, table?: Float32Array, fastMath = false): void` -- One glide tick of `vel` (in place). `look` is the unit look direction, `pitchDeg` the pitch in degrees, `table` the build's sine table. `fastMath`: the fast-math builds before 1.26.20 (the 1.21.132 recordings) divide by the horizontal length as a product with its reciprocal, and take the lift's pull as lift x (0.75 x gravity) - gravity.
+- `function rocketPush (vel: Vec3Like, look: Vec3Like): void` -- The push of a firework rocket: half the way to one and a half times the look, and a tenth of the look.
 
 ### `movement/input.ts`
 
@@ -401,7 +403,7 @@ The travel: the speed the input moves the player at for its travel type, and the
 - `function walkSpeed (entity: Player, settings: Settings): number` -- The walking speed the travel reads (the sprint boost included).
 - `function walkSpeedBase (entity: Player, settings: Settings): number` -- The walking speed without the sprint boost.
 - `function walkSpeedParts (entity: Player, settings: Settings): { walk: number, boost: boolean }` -- The walking speed as the travel takes it: the value without the sprint boost and whether the boost is on, when the attribute holds exactly the boosted base; else the attribute's value as it is.
-- `function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: boolean | undefined } }, settings: Settings, boost: boolean): void` -- Adds or removes the sprint boost on the movement attribute.
+- `function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: boolean | undefined, effectsForgotten?: boolean | undefined } }, settings: Settings, boost: boolean): void` -- Adds or removes the sprint boost on the movement attribute. A client whose server sends no modifiers (before 1.19.20) has only the value the server gave: its own modifier works the value out from the default again, without the effects, until the server's next (1.18.30.4 pf_effects: Speed III is gone for the first three ticks of a sprint).
 - `function setMovementAttribute (entity: Player, settings: Settings, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void` -- Installs a server movement attribute: `base` the value without the boost, `current` the server's value (with the Speed and Slowness effects, and with the boost when the server thinks the player sprints). The travel applies the effects itself, so the attribute keeps the base, boosted or not: the server's value carries the boost when it is clearly above the base with the player's effects. With `sprintStartedSince` (the player started sprinting after the tick the packet is stamped for) a player still sprinting keeps its boost: the start re-applies it over the packet. With `inferBase` (a packet without modifiers) an unboosted server value sets the base too: the base moves by what the server's value differs from the base's with the effects. From 1.26.60 (`settings.clientSprintBoost`) the server's boost takes only on a player still sprinting (1.26.60.5 q_eat_sprint: a boosted value the server sent for the tick before the item use stopped the sprint boosts nothing).
 - `function movementSpeed (value: number, speedLevel: number, slownessLevel: number): number` -- The walking speed with the speed and slowness effects: each multiplies the running value (x1.4 then x0.7 is not x1.1), speed first.
 - `interface SpeedFacts` -- The facts the travel speed on foot reads.

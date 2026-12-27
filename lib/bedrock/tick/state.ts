@@ -18,11 +18,15 @@ export interface TickState {
   sprinting: boolean
   // the sprint the last tick left
   wasSprinting: boolean
+  // a sprint starts this tick, also one the server's flags or attribute had taken
+  startsSprint: boolean
   sneaking: boolean
   // a teleport was handled since the last tick: the tick ends after the jump
   teleported: boolean
   // gliding this tick (the glide flag, out of liquids and climbables)
   gliding: boolean
+  // a firework rocket boosts the glide
+  rocket: boolean
   // the slowdown blocks scaling this tick's move, and whether one did
   slowdowns: ReadonlySet<SlowdownBlock>
   slowed: boolean
@@ -53,9 +57,11 @@ export function newTick (control: Control): TickState {
     travel: { x: 0, z: 0 },
     sprinting: false,
     wasSprinting: false,
+    startsSprint: false,
     sneaking: false,
     teleported: false,
     gliding: false,
+    rocket: false,
     slowdowns: new Set(),
     slowed: false,
     requested: { x: 0, y: 0, z: 0 },

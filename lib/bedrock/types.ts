@@ -218,6 +218,12 @@ export interface BedrockState {
   wasInLava?: boolean | undefined
   // a teleport was handled since the last tick
   teleported?: boolean | undefined
+  // the walking speed is without the effects until the server sends it again
+  effectsForgotten?: boolean | undefined
+  // a swim the player asked the server for in the last tick
+  swimAsked?: boolean | undefined
+  // the player flew when the tick started
+  flewBefore?: boolean | undefined
   // that teleport, once a correction has gone back over its tick: only reported
   teleportCorrected?: boolean | undefined
   // the flying ability as the client holds it (its own toggle), and the server's flag it last saw
@@ -358,6 +364,8 @@ export interface Settings {
   movementSpeedAttribute: string
   // from 1.26.60: the boost a server movement attribute carries takes only on a player still sprinting
   clientSprintBoost?: boolean
+  // (before 1.19.20) a sprint's start or stop drops the effects from the walking speed until the server sends it
+  sprintForgetsEffects?: boolean
 }
 
 // How a bubble column moves the vertical velocity: down by `down` to at least `maxDown`, or up by `up` to at most
@@ -402,6 +410,25 @@ export interface Ctx {
   jumpCosineByDegrees?: boolean | undefined
   // before 1.26.20: the riptide launch's yaw sine and cosine are indexed by the degrees (its pitch's by the radians)
   riptideYawByDegrees?: boolean | undefined
+  // before 1.18.0: the riptide launch's pitch sine is indexed by the degrees
+  riptidePitchByDegrees?: boolean | undefined
+  // before 1.21.0: the riptide launch scales the look by its speed over the look's length
+  riptideScalesOnce?: boolean | undefined
+  // before 1.21.0: entering water, the move ends with the push of its flow
+  flowOnEntry?: boolean | undefined
+  // before 1.21.0: a firework rocket pushes the glider before the glide, in 1.19 after the move (seen on 1.19.80)
+  rocketBeforeGlide?: boolean | undefined
+  rocketAfterMove?: boolean | undefined
+  // before 1.21.0: swift sneak counts from the second tick of a sneak
+  sneakFactorFresh?: boolean | undefined
+  // before 1.20.60: levitation closes a fifth of the way to its speed (0.05 a level)
+  levitationLerps?: boolean | undefined
+  // before 1.20.60: the water's drag takes the ground from before the move for Depth Strider
+  waterDragBeforeMove?: boolean | undefined
+  // before 1.20.60: the tick that starts or stops flying already slows by it
+  fliesAtOnce?: boolean | undefined
+  // before 1.19.30 (seen up to 1.18.30, not on 1.19.80): the sneak key sneaks while flying too
+  sneaksFlying?: boolean | undefined
   // before 1.26.20: the fast-math glide (a division by the horizontal length taken as a product with its reciprocal,
   // the lift's pull folded to lift x (0.75 x gravity) - gravity)
   glideFastMath?: boolean | undefined

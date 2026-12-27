@@ -67,6 +67,7 @@ describe('bedrock network/input-packet', () => {
     const held = player(undefined, { bedrock: { keys: { jumpDown: true } } as never })
     assert.ok(inputFlags(held, { northJump: true }).has('northJump'))
     assert.ok(!inputFlags(held).has('northJump'))
+    assert.ok(!inputFlags(player(undefined, { bedrock: { flewBefore: true, keys: { jumpDown: true } } as never }), { northJump: true }).has('northJump'), 'nor flying')
     assert.ok(!inputFlags(player(undefined, { isInWater: true, bedrock: { keys: { jumpDown: true } } as never }), { northJump: true }).has('northJump'))
     assert.ok(!inputFlags(player(undefined, { isInLava: true, bedrock: { keys: { jumpDown: true } } as never }), { northJump: true }).has('northJump'))
     assert.ok((buildPlayerAuthInput(held, undefined, { northJump: true }).input_data as string[]).includes('north_jump'))

@@ -131,6 +131,7 @@ export function beginTick (ctx: Ctx, entity: Player): { tick: TickState, entity:
   tick.groundFriction = blockFriction(tick.groundBlock, ctx.settings.defaultSlipperiness)
 
   tick.flying = clientFlying(st, !!entity.flying)
+  st.flewBefore = tick.flying
   tick.flyIntent = entity.flyIntent === undefined ? tick.flying : !!entity.flyIntent
   syncGlideFlag(simulated)
   st.flightFrictionOverride = undefined

@@ -48,14 +48,19 @@ export function glide (vel: Vec3Like, pitchDeg: number, look: Vec3Like, slowFall
     dx = f(f(f(f(overXZ(look.x) * entrySpeedXZ) - dx) * f(0.1)) + dx)
     dz = f(f(f(f(overXZ(look.z) * entrySpeedXZ) - priorZ) * f(0.1)) + priorZ)
   }
-  if (fireworkBoost) {
-    const boostZ = f(f(f(f(look.z * f(1.5)) - dz) * f(0.5)) + f(look.z * f(0.1)))
-    const boostY = f(f(f(f(look.y * f(1.5)) - dy) * f(0.5)) + f(look.y * f(0.1)))
-    dx = f(f(f(f(f(f(1.5) * look.x) - dx) * f(0.5)) + f(look.x * f(0.1))) + dx)
-    dy = f(dy + boostY)
-    dz = f(boostZ + dz)
-  }
-  vel.x = f(dx * DRAG_XZ)
-  vel.y = f(dy * DRAG_Y)
-  vel.z = f(dz * DRAG_XZ)
+  vel.x = dx
+  vel.y = dy
+  vel.z = dz
+  if (fireworkBoost) rocketPush(vel, look)
+  vel.x = f(vel.x * DRAG_XZ)
+  vel.y = f(vel.y * DRAG_Y)
+  vel.z = f(vel.z * DRAG_XZ)
+}
+
+// The push of a firework rocket: half the way to one and a half times the look, and a tenth of the look.
+export function rocketPush (vel: Vec3Like, look: Vec3Like): void {
+  const push = (v: number, along: number): number => f(f(f(f(f(1.5) * along) - v) * f(0.5)) + f(along * f(0.1)))
+  vel.x = f(push(vel.x, look.x) + vel.x)
+  vel.y = f(vel.y + push(vel.y, look.y))
+  vel.z = f(push(vel.z, look.z) + vel.z)
 }

@@ -61,9 +61,12 @@ export function walkSpeedParts (entity: Player, settings: Settings): { walk: num
   return { walk: boost ? base : walk, boost }
 }
 
-// Adds or removes the sprint boost on the movement attribute.
-export function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: boolean | undefined } }, settings: Settings, boost: boolean): void {
+// Adds or removes the sprint boost on the movement attribute. A client whose server sends no modifiers (before 1.19.20)
+// has only the value the server gave: its own modifier works the value out from the default again, without the effects,
+// until the server's next (1.18.30.4 pf_effects: Speed III is gone for the first three ticks of a sprint).
+export function setSprintBoost (entity: Player & { bedrock: { sprintBoost?: boolean | undefined, effectsForgotten?: boolean | undefined } }, settings: Settings, boost: boolean): void {
   entity.bedrock.sprintBoost = boost
+  if (settings.sprintForgetsEffects) entity.bedrock.effectsForgotten = true
   const attr = movementAttributeOf(entity, settings)
   if (!attr) return
   const base = walkSpeedBase(entity, settings)
@@ -93,6 +96,7 @@ export function setMovementAttribute (entity: Player, settings: Settings, attrib
   const current = boost ? (serverBoost && affected === base ? server : f(base * SPRINT_BOOST)) : base
   entity.attributes = { ...(entity.attributes || {}), [settings.movementSpeedAttribute]: { base, current } }
   st.sprintBoost = boost
+  st.effectsForgotten = false
 }
 
 // ---- speed ---------------------------------------------------------------------------------------------------------

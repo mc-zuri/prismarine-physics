@@ -32,7 +32,7 @@ export const INPUT_FLAG_BITS: ReadonlyMap<string, number> = new Map(INPUT_FLAG_N
 
 // What a version's client sets beyond the flags every version has.
 export interface InputRules {
-  // before 1.21.0: north_jump with the jump key held, out of water and lava
+  // before 1.21.0: north_jump with the jump key held, out of water and lava and not flying
   northJump?: boolean | undefined
   // the build's sine table (the camera orientation is the look direction from it)
   table?: Float32Array | undefined
@@ -79,7 +79,7 @@ export function inputFlags (entity: Player, rules: InputRules = {}): Set<string>
     horizontalCollision: entity.isCollidedHorizontally,
     verticalCollision: entity.isCollidedVertically,
     blockBreakingDelayEnabled: true,
-    northJump: rules.northJump && keys?.jumpDown && !entity.isInWater && !entity.isInLava,
+    northJump: rules.northJump && keys?.jumpDown && !st.flewBefore && !entity.isInWater && !entity.isInLava,
     // in the driver's seat of a boat the server moves, the left and right keys are the paddle buttons all the same
     paddlingLeft: paddlesServerBoat(entity) && keys?.left,
     paddlingRight: paddlesServerBoat(entity) && keys?.right

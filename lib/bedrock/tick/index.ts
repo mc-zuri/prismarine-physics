@@ -18,7 +18,9 @@ import { requestMove, settleCollisions, slowDown, sweepMove } from './move.ts'
 import type { TickState } from './state.ts'
 import { spinAttack } from './spin.ts'
 import { takePose } from './take-pose.ts'
-import { autoJump, autoJumpInWater, checkNeedAutoJump, flightControls, glideTick, isGliding, jump, travel, useFirework } from './travel.ts'
+import { rocketPush } from '../movement/glide.ts'
+import { viewOf } from '../math/rotation.ts'
+import { autoJump, autoJumpInWater, checkNeedAutoJump, flightControls, glideTick, hasRocket, isGliding, jump, travel, useFirework } from './travel.ts'
 import { seatPosition, simulateBoat } from './vehicle.ts'
 import { isHorse, riderSeat, simulateHorse } from '../vehicle/horse.ts'
 
@@ -79,7 +81,8 @@ function travelPhase (ctx: Ctx, entity: Simulated, tick: TickState): boolean {
   useFirework(entity)
   tick.gliding = isGliding(entity)
   if (tick.gliding && !tick.teleported) {
-    glideTick(entity, ctx.trig.table, !!ctx.glideFastMath)
+    tick.rocket = hasRocket(entity)
+    glideTick(entity, ctx.trig.table, !!ctx.glideFastMath, ctx.rocketAfterMove ? 'after' : ctx.rocketBeforeGlide ? 'before' : 'within')
   } else {
     entity.fireworkRocketDuration = 0
     if (tick.flyIntent) flightControls(ctx, entity)
@@ -136,7 +139,7 @@ function bigWaveRoll (entity: Simulated): (() => number) | undefined {
 export function simulatePlayer (ctx: Ctx, player: Player): Player {
   const { tick, entity } = beginTick(ctx, player)
   const lastMove = entity.bedrock.input?.move ?? { x: 0, z: 0 }
-  readInput(entity, tick, !!ctx.waterKeepsSneak)
+  readInput(entity, tick, !!ctx.waterKeepsSneak, !!ctx.sneakFactorFresh)
   if (!ctx.autoJumpAnyStep) autoJumpInWater(ctx, entity, tick, lastMove)
   // (the auto jump the last move asked for is this tick's: taken by readInput; a tick that does not move asks for none)
   entity.bedrock.autoJumpNext = false
@@ -147,7 +150,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
   }
   entity.bedrock.riding = false
   const sprint = decideSprint(ctx, entity, tick)
-  spinAttack(entity, tick, ctx.trig.table, !!ctx.riptideYawByDegrees)
+  spinAttack(entity, tick, ctx.trig.table, !!ctx.riptideYawByDegrees, !!ctx.riptidePitchByDegrees, !!ctx.riptideScalesOnce)
   decidePose(ctx, entity, tick, sprint)
   dolphinBoost(ctx, entity, tick)
   climbBeforeMove(ctx, entity, tick)
@@ -176,6 +179,7 @@ export function simulatePlayer (ctx: Ctx, player: Player): Player {
 
   tick.autoClimb = climbOnPush(ctx, entity)
   velocityAfterMove(ctx, entity, tick)
+  if (ctx.rocketAfterMove && tick.gliding && tick.rocket) rocketPush(entity.vel, viewOf(entity, ctx.trig.table))
   climbOutOfLiquid(ctx, entity, tick.preMoveY)
   insideBlocks(ctx, entity)
   moveTowardsClosestSpace(ctx, entity, tick)

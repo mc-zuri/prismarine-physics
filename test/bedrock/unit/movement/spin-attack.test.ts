@@ -37,6 +37,14 @@ describe('bedrock movement/spin-attack', () => {
       assert.strictEqual(impulse.y, 2.954942226409912)
     })
 
+    it('scales the look by the speed over its length before 1.21.0, the pitch by the degrees before 1.18.0', () => {
+      const launch = { level: 3, onGround: false, bodyInWater: false, table: paired.table, yawByDegrees: true, scalesOnce: true }
+      const after = (v: { x: number, y: number, z: number }, fell: number) => [f(v.x * f(0.8)), f(f(f(fell + v.y) * f(0.8)) - f(0.005)), f(v.z * f(0.8))]
+      // the recorded velocities after the launch tick: 1.18.30.4 and 1.17.40.6 pf_riptide
+      assert.deepStrictEqual(after(riptideImpulse({ ...launch, pitch: -30.009170532226562, yaw: -0.06591796875 }), -0.024881944060325623), [0.0021916895639151335, 1.17547607421875, 2.0782394409179688])
+      assert.deepStrictEqual(after(riptideImpulse({ ...launch, pitch: -30.0091552734375, yaw: -0.06591796875, pitchByDegrees: true }), -0.024881944060325623), [0.002191810868680477, 1.175276756286621, 2.078354597091675])
+    })
+
     it('lifts a launch from the ground by 0.08, or rescales it in water with the head out', () => {
       assert.strictEqual(riptideImpulse({ ...still, onGround: true }).y, f(-0 + f(0.079999998)))
       const up = riptideImpulse({ ...still, pitch: -90, onGround: true, bodyInWater: true })

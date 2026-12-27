@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import type { Ctx } from '../../../../lib/bedrock/types.ts'
 import { Vec3 } from 'vec3'
 import { buildPlayerAuthInput } from '../../../../lib/bedrock/network/input-packet.ts'
 import { simulatePlayer } from '../../../../lib/bedrock/tick/index.ts'
@@ -325,5 +326,37 @@ describe('bedrock tick/index (the tick sequence)', () => {
       }
       assert.strictEqual(air({ sprintLags: true }), air(), 'not in the air')
     })
+  })
+})
+
+describe('bedrock tick: the rules of older clients', () => {
+  const step = (rules: Partial<Ctx>, fields: Parameters<typeof player>[1], ticks = 1, at: [number, number, number] = [0.5, 0, 0.5]) => {
+    const p = player(at, fields)
+    for (let t = 0; t < ticks; t++) simulatePlayer(ctx(FLAT, { rules }), p)
+    return p
+  }
+
+  it('sneaks with the sneak key while flying before 1.19.30', () => {
+    const flying = { flying: true, mayFly: true, onGround: false, control: { sneak: true } }
+    assert.ok(step({ sneaksFlying: true }, flying, 2, [0.5, 9, 0.5]).bedrock!.sneaking)
+    assert.ok(!step({}, flying, 2, [0.5, 9, 0.5]).bedrock!.sneaking)
+  })
+
+  it('counts swift sneak from the second tick of a sneak before 1.21.0', () => {
+    const sneaks = { swiftSneak: 3, control: { sneak: true, forward: true } }
+    assert.ok(step({ sneakFactorFresh: true }, sneaks, 2).pos.z > step({}, sneaks, 2).pos.z + 0.04)
+  })
+
+  it('walks without the speed effect while it is forgotten', () => {
+    const speed = (effectsForgotten: boolean) => step({}, { speed: 3, control: { forward: true }, bedrock: { effectsForgotten } }).pos.z - 0.5
+    assert.ok(Math.abs(speed(false) / speed(true) - 1.6) < 1e-4)
+  })
+
+  it('is pushed by a rocket after the move in 1.19', () => {
+    const glides = () => ({ elytraFlying: true, elytraEquipped: true, onGround: false, fireworkRocketDuration: -1, vel: new Vec3(0, -0.2, 0.7), bedrock: { gliding: true } })
+    const after = step({ rocketBeforeGlide: true, rocketAfterMove: true }, glides(), 1, [0.5, 30, 0.5])
+    const before = step({ rocketBeforeGlide: true }, glides(), 1, [0.5, 30, 0.5])
+    assert.ok(after.pos.z - 0.5 < 0.75 && after.vel.z > 1.1, `${after.pos.z} ${after.vel.z}`)
+    assert.ok(before.pos.z - 0.5 > 1.1)
   })
 })

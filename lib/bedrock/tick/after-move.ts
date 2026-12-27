@@ -7,6 +7,7 @@ import type { Ctx, Simulated, Vec3Like } from '../types.ts'
 import { blockAt, blockName, standingOnCell } from '../world/blocks.ts'
 import { applyBubbleColumns, applyLegacyBubbleColumns } from '../world/bubble-columns.ts'
 import { honeyCellsIn, honeySlide } from '../world/honey.ts'
+import { applyLiquidFlow, isPlayerWaterName, liquidInInnerBox } from '../world/liquids.ts'
 import type { TickState } from './state.ts'
 
 const Y_DECAY = f(0.98)
@@ -28,8 +29,13 @@ export function applyFriction (v: number, k: number): number {
   return f((Math.abs(v32) <= VELOCITY_EPSILON ? 0 : f(k)) * v32)
 }
 
-// Levitation damps the vertical velocity to 0.8 and adds 0.01 per level.
-export function levitate (vel: Vec3Like, level: number): void {
+// Levitation damps the vertical velocity to 0.8 and adds 0.01 per level; before 1.20.60 (`lerps`) a fifth of the way to
+// 0.05 per level.
+export function levitate (vel: Vec3Like, level: number, lerps = false): void {
+  if (lerps) {
+    vel.y = f(vel.y + f(f(f(f(0.050000001) * (level | 0)) - vel.y) * f(0.2)))
+    return
+  }
   vel.y = f(f(vel.y * LEVITATION_DAMP) + f(LEVITATION_PER_LEVEL * (level | 0)))
 }
 
@@ -83,9 +89,11 @@ export function lavaGravity (vy: number): number {
 
 // Water keeps 0.8 of the vertical velocity and of the horizontal (0.9 sprinting), the horizontal lerped toward 0.546
 // by the Depth Strider level over 3 unless a dolphin's boost multiplies the swim speed.
-export function waterDrag (vel: Vec3Like, sprinting: boolean, depthStrider: number, swimSpeedMultiplier = 1): void {
+export function waterDrag (vel: Vec3Like, sprinting: boolean, depthStrider: number, swimSpeedMultiplier = 1, dividesLast = false): void {
   const drag = sprinting ? WATER_SPRINT_DRAG : WATER_DRAG
-  const xzDrag = swimSpeedMultiplier > 1 ? drag : f(f(f(GROUND_FRICTION - drag) * f(depthStrider / DEPTH_STRIDER_MAX)) + drag)
+  const toGround = f(GROUND_FRICTION - drag)
+  const lerp = dividesLast ? f(f(toGround * f(depthStrider)) / DEPTH_STRIDER_MAX) : f(toGround * f(depthStrider / DEPTH_STRIDER_MAX))
+  const xzDrag = swimSpeedMultiplier > 1 ? drag : f(lerp + drag)
   vel.x = f(vel.x * xzDrag)
   vel.y = f(vel.y * WATER_DRAG)
   vel.z = f(vel.z * xzDrag)
@@ -97,16 +105,16 @@ export function waterGravity (vy: number, swimming: boolean): number {
 }
 
 // In lava: the drag, then levitation or lava gravity.
-export function lavaVelocity (entity: Simulated): void {
+export function lavaVelocity (entity: Simulated, ctx: Partial<Ctx> = {}): void {
   lavaDrag(entity.vel)
-  if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!)
+  if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!, !!ctx.levitationLerps)
   else entity.vel.y = lavaGravity(entity.vel.y)
 }
 
 // In water: the drag (Depth Strider halved off the ground), then levitation or the sink.
-export function waterVelocity (entity: Simulated, tick: TickState): void {
-  waterDrag(entity.vel, tick.sprinting, depthStriderLevel(entity.depthStrider, !!entity.onGround), tick.swimSpeedMultiplier)
-  if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!)
+export function waterVelocity (entity: Simulated, tick: TickState, ctx: Partial<Ctx> = {}): void {
+  waterDrag(entity.vel, tick.sprinting, depthStriderLevel(entity.depthStrider, ctx.waterDragBeforeMove ? tick.startedOnGround : !!entity.onGround), tick.swimSpeedMultiplier, !!ctx.waterDragBeforeMove)
+  if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!, !!ctx.levitationLerps)
   else entity.vel.y = waterGravity(entity.vel.y, !!entity.bedrock.swimming)
 }
 
@@ -117,7 +125,7 @@ export function landVelocity (ctx: Ctx, entity: Simulated, tick: TickState): voi
   const vel = entity.vel
   const levitating = entity.levitation! > 0
   if (tick.autoClimb) {
-    if (levitating) levitate(vel, entity.levitation!)
+    if (levitating) levitate(vel, entity.levitation!, !!ctx.levitationLerps)
     horizontalFriction(entity, tick)
     return
   }
@@ -126,7 +134,7 @@ export function landVelocity (ctx: Ctx, entity: Simulated, tick: TickState): voi
   } else if (st.bounce) {
     vel.y = bounceGravity(ctx.settings.gravity, st.bounce, vel.y)
   } else if (levitating) {
-    levitate(vel, entity.levitation!)
+    levitate(vel, entity.levitation!, !!ctx.levitationLerps)
   } else {
     vel.y = applyGravity(vel.y, gravityOf(vel.y, entity.slowFalling! > 0, ctx.settings.gravity, ctx.settings.slowFallingGravity))
   }
@@ -147,14 +155,15 @@ export function flightVelocity (entity: Simulated, tick: TickState): void {
 // land.
 export function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   if (tick.gliding) {
-    if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!)
-  } else if (tick.flying) {
+    if (entity.levitation! > 0) levitate(entity.vel, entity.levitation!, !!ctx.levitationLerps)
+  } else if (ctx.fliesAtOnce ? entity.bedrock.flying : tick.flying) {
     flightVelocity(entity, tick)
   } else if (entity.isInLava) {
-    lavaVelocity(entity)
+    lavaVelocity(entity, ctx)
   } else if (entity.isInWater) {
-    waterVelocity(entity, tick)
+    waterVelocity(entity, tick, ctx)
   } else {
+    if (ctx.flowOnEntry && liquidInInnerBox(ctx.world, entity.bedrock.aabb!, isPlayerWaterName)) applyLiquidFlow(ctx.world, entity.bedrock.aabb!, entity.vel)
     landVelocity(ctx, entity, tick)
   }
 }

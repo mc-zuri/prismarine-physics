@@ -23,7 +23,7 @@ function storedSneakingFactor (entity: Simulated): number {
 }
 
 // Cooks the control state into the tick's input.
-export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false): void {
+export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak = false, sneakFactorFresh = false): void {
   const st = entity.bedrock
   // The client's gameplay input mode (spectator, flying, swimming, in water, else normal; the scaffolding mode, between
   // swimming and in water, is not told apart). A change to spectator, flying or in water clears the logical sneak key
@@ -39,7 +39,7 @@ export function readInput (entity: Simulated, tick: TickState, waterKeepsSneak =
     swimming: !!st.swimming,
     sneaking: !!st.sneaking,
     crawling: !!st.crawling,
-    sneakingFactor: st.sneakingFactor ?? storedSneakingFactor(entity)
+    sneakingFactor: (sneakFactorFresh ? undefined : st.sneakingFactor) ?? storedSneakingFactor(entity)
   }, !!st.sneakCleared)
   // (until the sneak key is let go)
   if (st.sneakCleared && !input.keys.sneakCurrent) st.sneakCleared = false
@@ -72,7 +72,7 @@ export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): Spr
     onGround: tick.startedOnGround,
     wasInWater: entity.isInWater,
     flying: tick.flying,
-    swimming: !!st.swimming,
+    swimming: !!st.swimming || !!st.swimAsked,
     pos: entity.pos,
     touch: false,
     swimStopsOnMove: ctx.swimSprintStopsOnMove,
@@ -80,6 +80,7 @@ export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): Spr
   })
   if (request.start) setSprintBoost(entity, ctx.settings, true)
   if (request.stop) setSprintBoost(entity, ctx.settings, false)
+  tick.startsSprint = request.start
   tick.sprinting = !!st.sprinting
   st.decidedSprinting = tick.sprinting
   st.jumpingFlag = (st.input!.jumping || st.keys!.ascendBlock || !!st.autoJumpingInWater) && !tick.flying
@@ -185,7 +186,7 @@ export function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint
   const { flyIntent, glideIntent } = decideFlight(ctx, entity, tick)
   const changes = poseIntent(st, {
     sneakDown: st.keys!.sneakDown,
-    flyIntent,
+    flyIntent: flyIntent && !ctx.sneaksFlying,
     glideIntent,
     spectator: entity.gameMode === 'spectator',
     spinAttack: !!st.spinning,
@@ -198,6 +199,7 @@ export function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint
   raisePoseActions(st, changes, actions)
   st.sneakingFactor = storedSneakingFactor(entity)
   applyPoseActions(st, actions, ctx.swimAwaitsServer)
+  st.swimAsked = !!ctx.swimAwaitsServer && actions.has('startSwimming')
   st.eyeOffsetPrev = st.eyeOffset
   st.eyeOffset = stepEyeOffset(st.eyeOffset, eyeOffsetTarget(horizontalPose(st), !!st.sneaking))
 

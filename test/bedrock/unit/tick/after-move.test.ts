@@ -61,6 +61,44 @@ describe('bedrock tick/after-move', () => {
     assert.strictEqual(v.y, f(f(1 * f(0.8)) + f(f(0.0099999998) * 2)))
   })
 
+  it('levitates a fifth of the way to 0.05 per level before 1.20.60 (1.17.40.6 pf_effects)', () => {
+    const v = { x: 0, y: 0, z: 0 }
+    levitate(v, 2, true)
+    assert.strictEqual(verticalDecay(v.y), 0.019600002095103264)
+  })
+
+  it('takes the ground from before the move for the water\'s drag before 1.20.60', () => {
+    const left = (waterDragBeforeMove: boolean) => {
+      const { entity, tick } = start(FLAT, player(undefined, { vel: vel(1, 0, 0), depthStrider: 3 }))
+      entity.onGround = false
+      waterVelocity(entity, tick, { waterDragBeforeMove })
+      return entity.vel.x
+    }
+    assert.ok(Math.abs(left(true) - 0.546) < 1e-6 && Math.abs(left(false) - 0.673) < 1e-6, `${left(true)} ${left(false)}`)
+  })
+
+  it('slows as a flyer in the tick that starts flying before 1.20.60 (1.18.30.4 pf_creative_flight)', () => {
+    const rise = (fliesAtOnce: boolean) => {
+      const { c, entity, tick } = start(FLAT, player(undefined, { vel: vel(0, 0.1530162841081619, 0) }))
+      entity.bedrock.flying = true
+      velocityAfterMove({ ...c, fliesAtOnce }, entity, tick)
+      return entity.vel.y
+    }
+    assert.ok(Math.abs(rise(true) - 0.09180977195501328) < 1e-7 && Math.abs(rise(false) - 0.07155596) < 1e-7)
+  })
+
+  it('is pushed by the flow of the water it falls into before 1.21.0', () => {
+    const river = worldOf({ '0,0,0': 'water', '0,0,1': 'flowing_water', '0,0,-1': 'stone' })
+    const pushed = (flowOnEntry: boolean) => {
+      const { c, entity, tick } = start(river, player([0.5, 0, 0.5], { onGround: false }))
+      entity.isInWater = false
+      entity.vel.set(0, 0, 0)
+      velocityAfterMove({ ...c, flowOnEntry }, entity, tick)
+      return entity.vel.z !== 0 || entity.vel.x !== 0
+    }
+    assert.deepStrictEqual([pushed(true), pushed(false)], [true, false])
+  })
+
   it('applies the ground friction from a ground start, 1 from the air, and the hover override', () => {
     const ground = start(worldOf({}, 0, 'ice'), player(undefined, { vel: vel(1, 0, 1) }))
     horizontalFriction(ground.entity, ground.tick)

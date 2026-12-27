@@ -3,7 +3,7 @@ import { Box } from '../math/box.ts'
 import { f } from '../math/float.ts'
 import { directionFromRotation, pitchOf, viewOf, yawOf } from '../math/rotation.ts'
 import { flyingSpeed, verticalFlightControl } from '../movement/flight.ts'
-import { glide } from '../movement/glide.ts'
+import { glide, rocketPush } from '../movement/glide.ts'
 import { climbSpeed, jumpReduced, jumpVelocity, liquidJump, SCAFFOLDING_CLIMB_SPEED, sprintJumpBoost, swimPoseHold, waterSink } from '../movement/jump.ts'
 import { boostedWaterSpeed } from '../movement/dolphin.ts'
 import { fireworkBoost, GLIDE_BOOST_RATE } from '../movement/movement-effects.ts'
@@ -29,12 +29,18 @@ export function useFirework (entity: Simulated): void {
   if (used) entity.fireworkRocketDuration = fireworkBoost(entity.fireworkRocketDuration || 0, !!entity.elytraFlying)
 }
 
+export function hasRocket (entity: Simulated): boolean {
+  return entity.fireworkRocketDuration! > 0 || entity.fireworkRocketDuration === -1
+}
+
 // One glide tick; a firework rocket boosts along the look while its duration lasts (-1: without end), which counts
 // down two a tick.
-export function glideTick (entity: Simulated, table?: Float32Array, fastMath = false): void {
-  const boost = entity.fireworkRocketDuration! > 0 || entity.fireworkRocketDuration === -1
+export function glideTick (entity: Simulated, table?: Float32Array, fastMath = false, push: 'before' | 'within' | 'after' = 'within'): void {
+  const boost = hasRocket(entity)
   if (entity.fireworkRocketDuration! > 0) entity.fireworkRocketDuration = Math.max(entity.fireworkRocketDuration! - GLIDE_BOOST_RATE, 0)
-  glide(entity.vel, pitchOf(entity), viewOf(entity, table), entity.slowFalling! > 0, boost, table, fastMath)
+  const look = viewOf(entity, table)
+  if (boost && push === 'before') rocketPush(entity.vel, look)
+  glide(entity.vel, pitchOf(entity), look, entity.slowFalling! > 0, boost && push === 'within', table, fastMath)
 }
 
 // The vertical fly controls on the fly intent: up is the jump / ascend key, down the sneak / descend key. The hover is
@@ -79,11 +85,11 @@ export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const st = entity.bedrock
   const vel = entity.vel
   const keyHeld = !!(st.input!.jumping || entity.jumpQueued)
-  // (before 1.19.80, with auto jump on, a move in water or lava swims up as a held jump does, and is flagged with the
+  // (before 1.19.80, with auto jump on, a move forward in water or lava swims up as a held jump does, and is flagged with the
   // jump key held too)
   const move = st.input!.move
   // (from 1.21.0 the input update decides it: autoJumpInWater)
-  const autoInLiquid = (!!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && (move.x !== 0 || move.z !== 0)) || !!st.autoJumpingInWater
+  const autoInLiquid = (!!ctx.autoJumpInLiquid && !!entity.autoJump && !!(st.wasInWater || st.wasInLava) && !st.swimming && move.z > 0) || !!st.autoJumpingInWater
   if (autoInLiquid) st.actions!.add('autoJumpingInWater')
   const held = keyHeld || autoInLiquid
   const pressed = held && !st.jumpHeld
@@ -123,16 +129,17 @@ export function jump (ctx: Ctx, entity: Simulated, tick: TickState): void {
 // Speed --, the air, a liquid), with Depth Strider in water, or a dolphin's boost swimming.
 export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): number {
   if (tick.flying) return flyingSpeed(typeof entity.flySpeed === 'number' ? entity.flySpeed : ctx.settings.flySpeed, tick.sprinting)
-  const walk = walkSpeed(entity, ctx.settings)
   const parts = walkSpeedParts(entity, ctx.settings)
   // (1.20.60 to 1.20.80: a sprint started this tick speeds the ground travel from the next; in the air it accelerates
   // at once)
-  const boostLags = !!ctx.sprintLags && !tick.wasSprinting
+  const boostLags = !!ctx.sprintLags && tick.startsSprint
+  const walk = parts.boost && boostLags ? parts.walk : walkSpeed(entity, ctx.settings)
+  const { speed: speedLevel, slowness: slownessLevel } = entity.bedrock.effectsForgotten ? { speed: 0, slowness: 0 } : entity
   const speed = frictionInfluencedSpeed({
     walkSpeed: parts.walk,
     sprintBoost: parts.boost && !boostLags,
-    speedLevel: entity.speed,
-    slownessLevel: entity.slowness,
+    speedLevel,
+    slownessLevel,
     // (before 1.20.60 the air acceleration follows the sprint of the tick before: a sprint started in the air speeds
     // it from the next tick)
     sprinting: ctx.airSprintLags ? tick.wasSprinting : tick.sprinting,
@@ -146,7 +153,7 @@ export function travelSpeed (ctx: Ctx, entity: Simulated, tick: TickState): numb
   })
   if (!entity.isInWater) return speed
   if (tick.swimSpeedMultiplier > 1) return boostedWaterSpeed(speed, tick.swimSpeedMultiplier, entity.depthStrider!)
-  return depthStriderSpeed(speed, movementSpeed(walk, entity.speed! | 0, entity.slowness! | 0), depthStriderLevel(entity.depthStrider, tick.startedOnGround))
+  return depthStriderSpeed(speed, movementSpeed(walk, speedLevel! | 0, slownessLevel! | 0), depthStriderLevel(entity.depthStrider, tick.startedOnGround))
 }
 
 // A swimmer's vertical velocity follows the look (faster when looking steeply down), unless jump is held; with the

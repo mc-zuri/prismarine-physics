@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { glide } from '../../../../lib/bedrock/movement/glide.ts'
+import { glide, rocketPush } from '../../../../lib/bedrock/movement/glide.ts'
 import { directionFromRotation } from '../../../../lib/bedrock/math/rotation.ts'
 import { paired } from '../../../../lib/bedrock/math/crt.ts'
 
@@ -14,6 +14,19 @@ describe('bedrock movement/glide', () => {
     assert.ok(vel.y < 0 && vel.y > -0.02, `${vel.y}`)
     assert.ok(vel.z > 0, 'the fall is traded for forward speed')
     assert.ok(Math.abs(vel.x) < 1e-6, 'straight ahead')
+  })
+
+  it('is pushed by a firework rocket before the glide on 1.20.80 and after it on 1.19.80', () => {
+    // two recorded ticks of pf_elytra_glide
+    const look = (yaw: number) => directionFromRotation(14.941741943359375, yaw, paired.table)
+    const before = { x: 0.000537554849870503, y: -0.19771839678287506, z: 0.8008435368537903 }
+    rocketPush(before, look(-0.0384521484375))
+    glide(before, 14.941741943359375, look(-0.0384521484375), false, false, paired.table, true)
+    assert.strictEqual(before.z, 1.2378922700881958)
+    const after = { x: 0.0007937592454254627, y: -0.1974731683731079, z: 0.7526542544364929 }
+    glide(after, 14.941741943359375, look(-0.0604248046875), false, false, paired.table, true)
+    rocketPush(after, look(-0.0604248046875))
+    assert.ok(Math.abs(after.z - 1.2030141353607178) < 2e-7 && Math.abs(after.y - -0.3175421357154846) < 1e-6, `${after.y} ${after.z}`)
   })
 
   it('glides the fast-math way before 1.26.20 (two 1.21.132 ticks)', () => {

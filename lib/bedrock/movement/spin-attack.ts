@@ -29,6 +29,10 @@ export interface LaunchFacts {
   // two scale factors into one (the cosine still adds its quarter turn before the truncation), and they normalise the
   // look by the reciprocal of its length
   yawByDegrees?: boolean | undefined
+  // the pitch's sine too (before 1.18.0)
+  pitchByDegrees?: boolean | undefined
+  // the look scaled by the speed over its length in one (before 1.21.0)
+  scalesOnce?: boolean | undefined
 }
 
 // The velocity a launch adds: the normalised look direction times (level + 1) * 0.75, its rise adjusted on the
@@ -36,7 +40,7 @@ export interface LaunchFacts {
 export function riptideImpulse (facts: LaunchFacts): Vec3Like {
   const p = f(facts.pitch * DEG_TO_RAD)
   const y = f(facts.yaw * DEG_TO_RAD)
-  const sp = tableSinRad(p, facts.table)
+  const sp = facts.pitchByDegrees ? tableSinDeg(facts.pitch, facts.table) : tableSinRad(p, facts.table)
   const cp = tableCosRad(p, facts.table)
   const sy = facts.yawByDegrees ? tableSinDeg(facts.yaw, facts.table) : tableSinRad(y, facts.table)
   const cy = facts.yawByDegrees ? tableCosFoldedDeg(facts.yaw, facts.table) : tableCosRad(y, facts.table)
@@ -48,7 +52,8 @@ export function riptideImpulse (facts: LaunchFacts): Vec3Like {
   const ny = facts.yawByDegrees ? f(-sp * inverse) : f(-sp / length)
   const nz = facts.yawByDegrees ? f(lz * inverse) : f(lz / length)
   const speed = f(f(f(facts.level + 1) * 0.25) * 3)
-  const impulse = { x: f(speed * nx), y: f(speed * ny), z: f(speed * nz) }
+  const scale = f(speed / length)
+  const impulse = facts.scalesOnce ? { x: f(lx * scale), y: f(-sp * scale), z: f(lz * scale) } : { x: f(speed * nx), y: f(speed * ny), z: f(speed * nz) }
   if (facts.onGround) impulse.y = facts.bodyInWater ? f(f(impulse.y / WATER_DRAG) * AIR_DRAG) : f(impulse.y + GROUND_LIFT)
   return impulse
 }
