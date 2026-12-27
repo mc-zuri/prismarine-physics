@@ -16,7 +16,7 @@ import { GLIDE_BOOST_RATE } from '../movement/movement-effects.ts'
 import type { Control, Player, World } from '../types.ts'
 import { ACTOR_FLAG_NAMES, MoveMode, setInterpolationTarget, type ActorFlags, type MoveCorrection, type Teleport } from './corrections.ts'
 import { sanitizeHistorySize } from './history.ts'
-import { BedrockRewind, type Frame } from './rewind.ts'
+import { BedrockRewind, cloneState, type Frame } from './rewind.ts'
 
 // a roll over every big-wave probability
 const CALM_ROLL = 0.99999994
@@ -120,6 +120,12 @@ export class BedrockSession {
   rewind: BedrockRewind<Player>
   // the oldest tick of the client's own history: only a far teleport clears it
   ringOldest = -Infinity
+  // the tick the server had for the last near teleport, while the replay history starts over at it
+  teleportTick: number | undefined
+  // the player as that teleport left it
+  teleportedTo: Player | undefined
+  // a correction or a motion was filed since the last tick: what is corrected after it is filed without a comparison
+  pending = false
   // the packets not yet applied, by the tick they apply on
   scheduled: Array<{ at: number, run: (state: Player) => void }> = []
   localRuntimeId: Id = null
@@ -170,6 +176,7 @@ export class BedrockSession {
   tick (state: Player, frame: TickFrame, before?: (state: Player) => void): Player {
     this.rewind.push(frame)
     if (before) before(state)
+    this.pending = false
     this.runDue(state, frame.t)
     this.simulate(state, frame)
     this.rewind.snapshot(frame.t, state)
@@ -196,7 +203,9 @@ export class BedrockSession {
   teleport (state: Player, t: number, teleport: Teleport): void {
     const far = Math.hypot(teleport.x - state.pos.x, teleport.y - this.eyeHeight - state.pos.y, teleport.z - state.pos.z) >= FAR_TELEPORT
     if (far) this.ringOldest = t
+    this.teleportTick = far || !teleport.tick ? undefined : teleport.tick
     this.physics.handleTeleport(state, teleport)
+    this.teleportedTo = this.teleportTick === undefined ? undefined : cloneState(state)
     this.rewind.reset(t)
   }
 
@@ -215,7 +224,14 @@ export class BedrockSession {
 
   // A movement correction: installed on the frame after its tick, and every tick since simulated again.
   correct (state: Player, correction: StampedCorrection): void {
+    // one with the server's word of after a near teleport: from there the ticks can be simulated again
+    if (correction.tick < this.rewind.oldest) this.rewind.oldest = correction.tick
+    this.pending = true
+    const st = state.bedrock
+    const teleported = !!st && !!(st.teleported || st.teleportCorrected)
     this.rewindTo(correction.tick, state, () => this.physics.applyCorrection(state, correction))
+    // the teleport is still reported, but the tick is no longer cut short by it
+    if (teleported) Object.assign(state.bedrock!, { teleported: false, teleportCorrected: true })
   }
 
   // A mob effect on the player (its level; 0 when removed). It takes effect on the frame after its stamp (unstamped,
@@ -294,8 +310,10 @@ export class BedrockSession {
   // A motion the server sets (a knockback): the velocity, installed live; a stamped one is also installed on the frame
   // after its tick (no earlier than the history) and every tick since simulated again.
   motion (state: Player, motion: StampedMotion): void {
-    if (motion.tick > 0) this.rewindTo(motion.tick, state, () => this.physics.applyMotion(state, motion))
-    else this.physics.applyMotion(state, motion)
+    if (motion.tick > 0) {
+      this.rewindTo(motion.tick, state, () => this.physics.applyMotion(state, motion))
+      this.pending = true
+    } else this.physics.applyMotion(state, motion)
   }
 
   // A movement attribute: installed on the player and on the history frames from its tick, so a later correction
@@ -338,10 +356,15 @@ export class BedrockSession {
   // tick (the ground flag, and the position and velocity within 1e-5 squared) is dropped, and one with no frame is
   // filed. One for the tick just simulated, whose next frame the client has not taken yet, is compared with the `live`
   // player instead: what the packets since that tick changed counts (a dimension change's move).
+  // One of after a near teleport is filed while the frames of its tick are of before it. So is one after another
+  // correction or motion that has landed since the last tick.
   correctionFiles (correction: StampedCorrection, live?: Player): boolean {
-    const oldest = Math.max(this.rewind.oldest, this.rewind.current - this.rewind.history + 1)
-    if (correction.tick < oldest) return false
-    const frame = live && correction.tick >= this.rewind.current - 1 ? live : this.rewind.snapshots.get(correction.tick)
+    if (correction.tick < this.rewind.current - this.rewind.history + 1) return false
+    const early = correction.tick < this.rewind.oldest
+    if (early && (this.teleportTick === undefined || correction.tick <= this.teleportTick)) return false
+    // the frame of the teleport is of after it
+    if (this.pending || (early && correction.tick < this.rewind.oldest - 1)) return true
+    const frame = early ? this.teleportedTo : live && correction.tick >= this.rewind.current - 1 ? live : this.rewind.snapshots.get(correction.tick)
     if (!frame) return true
     const eye = f(this.eyeHeight)
     const position = { x: f(correction.x), y: f(f(correction.y) - eye), z: f(correction.z) }
@@ -364,7 +387,7 @@ export class BedrockSession {
       case 'move_player': {
         if (!sameId(params.runtime_id, this.localRuntimeId)) return false
         const mode = typeof params.mode === 'number' ? params.mode : MoveMode[params.mode as keyof typeof MoveMode]
-        const teleport: Teleport = { x: params.position.x, y: params.position.y, z: params.position.z, pitch: params.pitch, yaw: params.yaw, headYaw: params.head_yaw, mode, onGround: !!params.on_ground }
+        const teleport: Teleport = { x: params.position.x, y: params.position.y, z: params.position.z, pitch: params.pitch, yaw: params.yaw, headYaw: params.head_yaw, mode, onGround: !!params.on_ground, tick: Number(params.tick || 0) }
         this.schedule(state => this.teleport(state, this.rewind.current, teleport))
         return true
       }

@@ -218,6 +218,8 @@ export interface BedrockState {
   wasInLava?: boolean | undefined
   // a teleport was handled since the last tick
   teleported?: boolean | undefined
+  // that teleport, once a correction has gone back over its tick: only reported
+  teleportCorrected?: boolean | undefined
   // the flying ability as the client holds it (its own toggle), and the server's flag it last saw
   flying?: boolean | undefined
   serverFlying?: boolean | undefined

@@ -45,6 +45,42 @@ function setup () {
 }
 
 describe('BedrockSession packets', () => {
+  describe('a correction after a near teleport', () => {
+    const START = 100
+    const teleport = tick => ({ runtime_id: 7n, position: { x: 3.5, y: FLOOR_Y + EYE, z: 0.5 }, pitch: 0, yaw: 0, head_yaw: 0, mode: 'teleport', on_ground: true, tick: BigInt(tick) })
+    const correction = (tick, y = 0) => ({ prediction_type: 'player', position: { x: 3.5, y: FLOOR_Y + EYE, z: 0.5 }, delta: { x: 0, y, z: 0 }, on_ground: true, tick: BigInt(tick) })
+    // what the tick after the packets reports: its fall, and whether it handles the teleport
+    const after = (...packets) => {
+      const { session, state } = setup()
+      for (let t = START - 5; t < START; t++) session.tick(state, still(t))
+      for (const tick of packets) tick(session, state)
+      session.tick(state, still(session.rewind.current + 1))
+      return [state.vel.y !== 0, state.bedrock.actions.has('handledTeleport'), state.pos.x]
+    }
+    const says = (name, params) => session => { session.handlePacket(name, params) }
+
+    it('goes back over the tick of the teleport when it is of a tick before the last one', () => {
+      assert.deepStrictEqual(after(says('move_player', teleport(START - 3)), says('correct_player_move_prediction', correction(START - 2))), [true, true, 3.5])
+    })
+    it('is dropped when it says what the teleport did, or is of before it', () => {
+      assert.deepStrictEqual(after(says('move_player', teleport(START - 2)), says('correct_player_move_prediction', correction(START - 1))), [false, true, 3.5])
+      assert.deepStrictEqual(after(says('move_player', teleport(START - 2)), says('correct_player_move_prediction', { ...correction(START - 3), position: { x: 0.5, y: FLOOR_Y + EYE, z: 0.5 } })), [false, true, 3.5])
+    })
+  })
+
+  it('files a correction after a motion without a comparison', () => {
+    const { session, state } = setup()
+    for (let t = 95; t < 100; t++) session.tick(state, still(t))
+    const { x, y, z } = state.pos
+    session.handlePacket('correct_player_move_prediction', { prediction_type: 'player', position: { x: x + 1e-4, y: y + EYE, z }, delta: { x: 0, y: state.vel.y, z: 0 }, on_ground: true, tick: 99n })
+    session.tick(state, still(100))
+    assert.strictEqual(state.pos.x, x)
+    session.handlePacket('set_entity_motion', { runtime_entity_id: 7n, velocity: { x: 0, y: 0, z: 0 }, tick: 98n })
+    session.handlePacket('correct_player_move_prediction', { prediction_type: 'player', position: { x: x + 1e-4, y: y + EYE, z }, delta: { x: 0, y: state.vel.y, z: 0 }, on_ground: true, tick: 99n })
+    session.tick(state, still(101))
+    assert.ok(state.pos.x > x)
+  })
+
   it('takes a local teleport on the next tick and ignores another player\'s', () => {
     const { session, state } = setup()
     for (let t = 1; t <= 3; t++) session.tick(state, still(t))

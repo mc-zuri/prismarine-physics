@@ -19,6 +19,8 @@ export interface Teleport {
   // MoveMode; a teleport when absent
   mode?: number | undefined
   onGround?: boolean | undefined
+  // the server's tick, when it gives one
+  tick?: number | undefined
 }
 
 function stateOf (entity: Player): BedrockState {
