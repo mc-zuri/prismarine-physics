@@ -208,4 +208,14 @@ describe('bedrock tick/vehicle', () => {
     const eye = f(1.6200100183486938)
     assert.deepStrictEqual([seated.pos.x, seated.pos.y, seated.pos.z], [f(2.25), f(f(f(f(3 + f(0.9)) + eye) + f(0.001)) - eye), f(-1.5)])
   })
+
+  it('leaves the rider of a chest boat over water where its box was, on the seat turned by the yaw alone', () => {
+    const v = boat({ kind: 'chest_boat', pos: new Vec3(0.5, 5, 0.5), vel: new Vec3(0, 0, -0.4), yaw: 270, seat: { x: 0.2, y: f(1.02001), z: 0 }, onGround: false })
+    const rider = player([0.5, 6, 0.5], { vehicle: v })
+    for (let i = 0; i < 3; i++) simulatePlayer(ctx(EMPTY), rider)
+    const { x, z } = v.posPrev!
+    assert.ok(Math.abs(rider.pos.x - (v.pos.x + 0.2)) < 1e-6, 'the frames draw it a quarter turn on')
+    dismount(ctx(EMPTY), rider)
+    assert.ok(Math.abs(rider.pos.x - x) < 1e-6 && Math.abs(rider.pos.z - (z - 0.2)) < 1e-6, `${rider.pos.x} ${rider.pos.z}`)
+  })
 })

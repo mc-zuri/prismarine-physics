@@ -100,7 +100,7 @@ function rideTick (ctx: Ctx, entity: Simulated): void {
   const vehicle = entity.vehicle!
   decideRiderSprint(ctx, entity)
   // where the rider was at the start of the tick: its box stands there until the next
-  entity.bedrock.seatedAt = { x: entity.pos.x, y: entity.pos.y, z: entity.pos.z }
+  entity.bedrock.seatedAt = (entity.bedrock.riding && entity.bedrock.boxedAt) || { x: entity.pos.x, y: entity.pos.y, z: entity.pos.z }
   // on the first tick ridden the rider's input has not reached the boat yet: its paddles row with nothing pressed (each
   // still pulling half its last force)
   const input = entity.bedrock.riding ? { move: entity.bedrock.input!.move, up: !!entity.bedrock.keys!.up } : { move: entity.bedrock.input!.move, up: false, rowing: [false, false] as [boolean, boolean] }
@@ -108,6 +108,9 @@ function rideTick (ctx: Ctx, entity: Simulated): void {
   else if (vehicle.predicted) simulateBoat(ctx, vehicle, input, bigWaveRoll(entity))
   const seat = riderSeat(vehicle, seatPosition(vehicle, true), ctx.trig.table)
   entity.pos.set(seat.x, f(seat.y - f(ctx.settings.eyeHeight)), seat.z)
+  // the box of a boat's rider is on the seat as the boat's yaw turns it, not as the frames draw it
+  const box = vehicle.kind.endsWith('boat') ? seatPosition(vehicle) : undefined
+  entity.bedrock.boxedAt = box && { x: box.x, y: entity.pos.y, z: box.z }
   // the first tick ridden still reports the velocity the rider had; it stops from the next
   if (entity.bedrock.riding) entity.vel.set(0, 0, 0)
   entity.bedrock.riding = true
