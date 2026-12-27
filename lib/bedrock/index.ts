@@ -148,7 +148,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   const sprintLags = versionAtLeast(registry, 1, 20, 60) && !versionAtLeast(registry, 1, 21, 0)
   const old = !versionAtLeast(registry, 1, 21, 0)
   // (seen up to 1.20.80, not on 1.21.132; those of before 1.20.60 up to 1.19.80: the physics_features recordings)
-  const oldRules = { riptidePitchByDegrees: !versionAtLeast(registry, 1, 18, 0), riptideScalesOnce: old, flowOnEntry: old, rocketBeforeGlide: old, rocketAfterMove: versionAtLeast(registry, 1, 19, 0) && !versionAtLeast(registry, 1, 20, 0), sneakFactorFresh: old, levitationLerps: airSprintLags, waterDragBeforeMove: airSprintLags, fliesAtOnce: airSprintLags, sneaksFlying: !versionAtLeast(registry, 1, 19, 30), noCrawl: !versionAtLeast(registry, 1, 20, 10), dolphinScanLags: old, dolphinScanRestarts: versionAtLeast(registry, 1, 26, 70) }
+  const oldRules = { riptidePitchByDegrees: !versionAtLeast(registry, 1, 18, 0), riptideScalesOnce: old, flowOnEntry: old, rocketBeforeGlide: old, rocketAfterMove: versionAtLeast(registry, 1, 19, 0) && !versionAtLeast(registry, 1, 20, 0), sneakFactorFresh: old, levitationLerps: airSprintLags, waterDragBeforeMove: airSprintLags, fliesAtOnce: airSprintLags, sneaksFlying: !versionAtLeast(registry, 1, 19, 30), noCrawl: !versionAtLeast(registry, 1, 20, 10), boatTurnsEven: !versionAtLeast(registry, 1, 21, 130), dolphinScanLags: old, dolphinScanRestarts: versionAtLeast(registry, 1, 26, 70) }
   const stepSlides = !versionAtLeast(registry, 1, 17, 0)
   const slideHoldsJump = !versionAtLeast(registry, 1, 16, 210)
   const jumpCosineByDegrees = !versionAtLeast(registry, 1, 16, 220)

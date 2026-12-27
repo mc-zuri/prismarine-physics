@@ -148,6 +148,15 @@ describe('bedrock vehicle/boat', () => {
       assert.deepStrictEqual(motion.vel, { x: f(thrust * sin), y: 0, z: f(thrust * cos) })
     })
 
+    it('up to 1.21.124 equal paddles do not turn it, so the slow start does not damp the thrust', () => {
+      const motion = { vel: { x: 0, y: 0, z: 0 }, yaw: 0, yRotD: 0 }
+      const force = f(2.9)
+      boatControl(motion, [stroke(force), stroke(force)], { invFriction: f(0.9), inAir: false }, scalar, true, true)
+      assert.deepStrictEqual([motion.yRotD, motion.yaw], [0, 0])
+      const thrust = f(f(force * f(0.01375)) + f(force * f(0.01375)))
+      assert.strictEqual(motion.vel.x, f(f(thrust * pairedRadians(f(Math.PI / 2)).sin) * f(0.9)))
+    })
+
     it('resets an idle paddle', () => {
       const idle = { ...newPaddle(), rowTime: 5, lastStrokeTick: 3 }
       boatControl({ vel: { x: 0, y: 0, z: 0 }, yaw: 0, yRotD: 0 }, [idle, idle], { invFriction: 1, inAir: false }, scalar)

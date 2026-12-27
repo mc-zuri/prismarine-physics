@@ -136,7 +136,7 @@ export function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, ro
   applyBoatFriction(motion, friction.invFriction)
   if (friction.floating) boat.outOfControlTicks = 0
   else if (friction.resurfacing) boat.outOfControlTicks++
-  if (boat.outOfControlTicks <= OUT_OF_CONTROL_LIMIT) boatControl(motion, boat.paddles, friction, scalar, !!ctx.boatFastMath)
+  if (boat.outOfControlTicks <= OUT_OF_CONTROL_LIMIT) boatControl(motion, boat.paddles, friction, scalar, !!ctx.boatFastMath, !!ctx.boatTurnsEven)
   vehicle.yaw = motion.yaw
   boat.yRotD = motion.yRotD
   moveVehicle(ctx, vehicle)

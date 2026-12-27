@@ -142,8 +142,9 @@ const HALF_PI = f(Math.PI / 2)
 // the yaw, and the thrust along the new heading; the horizontal velocity takes the friction again. `fastMath`: the
 // builds before 1.26.20 turn by the right paddle's force times the folded constant, which leaves equal paddles a turn
 // of a few float32 steps (so the slow start's damping and a drifting yaw), and head in radians, pi/2 - yaw x pi/180,
-// through the paired routine, adding the thrust without the zero terms.
-export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], friction: { invFriction: number, inAir: boolean }, trig: Trig, fastMath = false): void {
+// through the paired routine, adding the thrust without the zero terms. `evenTurn`: up to 1.21.124 the right paddle turns as the left one does, and equal
+// paddles not at all.
+export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], friction: { invFriction: number, inAir: boolean }, trig: Trig, fastMath = false, evenTurn = false): void {
   let turn = 0
   let thrust = 0
   for (const [i, paddle] of paddles.entries()) {
@@ -154,7 +155,7 @@ export function boatControl (motion: BoatMotion, paddles: readonly Paddle[], fri
       continue
     }
     if (!friction.inAir) {
-      turn = f(turn + (fastMath && i === 1 ? f(paddle.force * FOLDED_RIGHT_TURN) : f(f(i === 0 ? 3 : -3) * angle)))
+      turn = f(turn + (fastMath && !evenTurn && i === 1 ? f(paddle.force * FOLDED_RIGHT_TURN) : f(f(i === 0 ? 3 : -3) * angle)))
       thrust = f(thrust + angle)
     }
     const rowTime = f(angle + paddle.rowTime)
