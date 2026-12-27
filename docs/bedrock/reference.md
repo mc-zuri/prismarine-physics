@@ -75,7 +75,7 @@ The velocity after the move: gravity, drag and friction for the travel type, lev
 - `function bubbleColumns (ctx: Ctx, entity: Simulated): void` -- Bubble columns push the moved player, unless it flies (as the client holds it); before 1.19.10 they push before the move (legacyBubbleColumns).
 - `function legacyBubbleColumns (ctx: Ctx, entity: Simulated): void` -- Before 1.19.10: the bubble columns the box starts the move in set or push the vertical velocity, unless the player flies.
 - `function honeyBlocks (ctx: Ctx, entity: Simulated): void` -- Honey blocks the moved player is in slow it, unless it was in water; hanging on one's side resets the fall.
-- `function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). Not before 1.17.30 nor from 1.18.10 to 1.18.30; before 1.19.10 the next tick starts with it (pendingStandOn).
+- `function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void` -- Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). Not before 1.17.30 nor from 1.18.10 to 1.18.30; before 1.19.10 the next tick starts with it (pendingStandOn). A tick simulated again after a correction does without it (1.26.60.5 b_honey_slide_pressed).
 - `function pendingStandOn (entity: Simulated): void` -- Before 1.19.10: the slowdown of standing on slime or honey the last tick left, on the velocity the tick starts with.
 
 ### `tick/begin.ts`

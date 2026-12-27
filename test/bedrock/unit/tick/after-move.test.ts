@@ -290,6 +290,13 @@ describe('bedrock tick/after-move', () => {
       assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [1, 1])
     })
 
+    it('does not slow in a tick that is simulated again', () => {
+      const s = start(worldOf({}, 0, 'slime'), player(undefined, { vel: vel(1, 0.05, 1) }))
+      s.entity.bedrock.again = true
+      standOnSticky(s.c, s.entity, s.tick)
+      assert.deepStrictEqual([s.entity.vel.x, s.entity.vel.z], [1, 1])
+    })
+
     it('slows the velocity the next tick starts with before 1.19.10', () => {
       const s = start(worldOf({}, 0, 'slime'), player(undefined, { vel: vel(1, 0.05, 1) }))
       standOnSticky({ ...s.c, standOnLags: true }, s.entity, s.tick)

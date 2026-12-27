@@ -141,7 +141,7 @@ export class BedrockSession {
     this.world = world
     this.eyeHeight = physics.eyeHeight
     this.step = step || ((state, frame) => this.simulate(state, frame))
-    this.rewind = new BedrockRewind<Player>({ step: this.step as (state: Player, frame: Frame) => void, history })
+    this.rewind = new BedrockRewind<Player>({ step: (state, frame) => this.simulateAgain(state, frame as unknown as TickFrame), history })
   }
 
   // One tick with the frame's inputs.
@@ -170,6 +170,14 @@ export class BedrockSession {
     this.physics.simulatePlayer(state, this.world)
     if (roll) state.bigWaveRoll = roll
     else delete state.bigWaveRoll
+  }
+
+  // A tick of the history once more, after a correction.
+  simulateAgain (state: Player, frame: TickFrame): void {
+    const st = state.bedrock || (state.bedrock = {})
+    st.again = true
+    this.step(state, frame)
+    delete st.again
   }
 
   // Files the tick's frame, runs `before(state)`, then the packets due on this tick, then the simulation, and keeps
@@ -323,9 +331,12 @@ export class BedrockSession {
   // A movement attribute: installed on the player and on the history frames from its tick, so a later correction
   // re-simulates with it. It does not re-simulate itself: the client's update replaces the attribute's modifiers with
   // the packet's, so a sprint the player started after its tick loses the boost the packet does not carry (Soul Speed
-  // leaving under a sprint: the physics_features recordings of 1.21.132 and 1.26.51).
+  // leaving under a sprint: the physics_features recordings of 1.21.132 and 1.26.51). Not when the player started and
+  // stopped a sprint on that very tick: the next start keeps its boost (c_move_release_forward_keep_sprint of 1.26.60).
   movementAttribute (state: Player, attribute: StampedAttribute): void {
-    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, inferBase: !!attribute.inferBase })
+    const actions = this.rewind.snapshots.get(attribute.tick)?.bedrock?.actions
+    const sprintStartedSince = !!actions && actions.has('startSprinting') && actions.has('stopSprinting')
+    this.physics.setMovementAttribute(state, { base: attribute.walk, current: attribute.current, sprintStartedSince, inferBase: !!attribute.inferBase })
     const key = this.physics.movementSpeedAttribute
     const walk = state.attributes![key]
     for (const [tick, frame] of this.rewind.snapshots) {

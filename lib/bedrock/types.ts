@@ -237,6 +237,8 @@ export interface BedrockState {
   pendingSlowdowns?: Set<SlowdownBlock> | undefined
   // before 1.19.10: the slowdown of standing on slime or honey the next tick starts with
   pendingStandOn?: number | undefined
+  // the tick is simulated again after a correction
+  again?: boolean | undefined
   // 1.20.10 to 1.20.30 (before 1.20.40): a pose change's rebuild of x and z around the position, on the next tick
   recentrePending?: boolean | undefined
   // the depenetration state (movement/depenetration.ts), and the server's request to push toward free space

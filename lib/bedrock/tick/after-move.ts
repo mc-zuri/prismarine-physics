@@ -191,10 +191,11 @@ export function honeyBlocks (ctx: Ctx, entity: Simulated): void {
 
 // Standing (not sneaking) on slime or honey -- the block stood on, as standingOnCell finds it -- scales the horizontal
 // velocity by 0.4 + 0.2|vy| while vy < 0.1 (a fast fall onto the block counts too). Not before 1.17.30 nor from 1.18.10
-// to 1.18.30; before 1.19.10 the next tick starts with it (pendingStandOn).
+// to 1.18.30; before 1.19.10 the next tick starts with it (pendingStandOn). A tick simulated again after a correction
+// does without it (1.26.60.5 b_honey_slide_pressed).
 export function standOnSticky (ctx: Ctx, entity: Simulated, tick: TickState): void {
   entity.bedrock.pendingStandOn = undefined
-  if (ctx.noStandOnSlowdown || !entity.onGround || tick.sneaking) return
+  if (ctx.noStandOnSlowdown || entity.bedrock.again || !entity.onGround || tick.sneaking) return
   const cell = standingOnCell(ctx.world, entity.pos, entity.bedrock.aabb!)
   if (!STICKY_BLOCKS.has(blockName(blockAt(ctx.world, cell.x, cell.y, cell.z)))) return
   if (!(entity.vel.y < 0.1)) return

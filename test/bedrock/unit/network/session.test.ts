@@ -209,6 +209,14 @@ describe('bedrock network/session', () => {
     assert.strictEqual(at(2), false, 'started on the tick itself')
   })
 
+  it('keeps the boost of a sprint started again after the tick that started and stopped one', () => {
+    const s = session()
+    const p = player(undefined, { bedrock: { sprinting: true } })
+    s.rewind.snapshot(2, { ...p, bedrock: { actions: new Set(['startSprinting', 'stopSprinting']) } })
+    s.movementAttribute(p, { tick: 2, walk: 0.1, current: 0.1 })
+    assert.strictEqual(p.bedrock!.sprintBoost, true)
+  })
+
   describe('a mob effect', () => {
     const packet = (over = {}) => ({ runtime_entity_id: 7n, event_id: 'add', effect_id: 24, amplifier: 1, tick: 0n, ...over })
 
