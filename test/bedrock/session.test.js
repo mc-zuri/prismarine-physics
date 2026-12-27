@@ -139,6 +139,13 @@ describe('BedrockSession packets', () => {
       ]
     })
     assert.deepStrictEqual(flags, { tick: 40, sneaking: false, sprinting: true, gliding: false, swimming: false, crawling: false, pushTowardsClosestSpace: false, inScaffolding: false, overScaffolding: false, inAscendableBlock: false, overDescendableBlock: false, spinning: false, height: 0.6000000238418579 })
+    // sneaking down scaffolding, recorded: 1.18.30.4 and 1.16.220.2
+    const climbs = (word, older) => {
+      const { inScaffolding, overScaffolding, inAscendableBlock, overDescendableBlock } = restatedFlags({ tick: 1n, metadata: [{ key: 'flags_extended', type: 'long', value: { _value: word } }] }, older)
+      return [inScaffolding, overScaffolding, inAscendableBlock, overDescendableBlock]
+    }
+    assert.deepStrictEqual(climbs(51556385136n, 'lower'), [true, true, true, true])
+    assert.deepStrictEqual(climbs(16777584n, 'without climbing'), [true, true, undefined, undefined])
     assert.strictEqual(restatedFlags({ tick: 1n, metadata: [{ key: 'health', type: 'int', value: 1 }] }), null)
   })
 

@@ -84,6 +84,7 @@ export function defaultSettings (): Settings {
 export interface BedrockPhysics extends Settings {
   simulatePlayer (entity: Player, world: World): Player
   playerAuthInput (entity: Player): Record<string, unknown>
+  olderFlags?: 'lower' | 'without climbing' | undefined
   setMovementAttribute (entity: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void
   handleTeleport (entity: Player, teleport: Teleport): void
   applyCorrection (entity: Player, correction: MoveCorrection): void
@@ -184,6 +185,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   // way there, protocol.horse_jump)
   physics.followsHistory = !versionAtLeast(registry, 1, 26, 60)
   physics.clientSprintBoost = versionAtLeast(registry, 1, 26, 60)
+  if (!versionAtLeast(registry, 1, 19, 50)) physics.olderFlags = versionAtLeast(registry, 1, 17, 10) ? 'lower' : 'without climbing'
   physics.sprintForgetsEffects = !versionAtLeast(registry, 1, 19, 20)
   // the input flags only older clients set
   const inputRules = { northJump: !versionAtLeast(registry, 1, 21, 0), table: trig.table }

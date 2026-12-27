@@ -34,6 +34,7 @@ export interface SessionPhysics {
   handleTeleport (state: Player, teleport: Teleport): void
   applyCorrection (state: Player, correction: MoveCorrection): void
   applyMotion (state: Player, motion: { x: number, y: number, z: number }): void
+  olderFlags?: 'lower' | 'without climbing' | undefined
   setMovementAttribute (state: Player, attribute: { base: number, current?: number, sprintStartedSince?: boolean, inferBase?: boolean }): void
   setActorFlags (state: Player, flags: ActorFlags): void
 }
@@ -461,7 +462,7 @@ export class BedrockSession {
       }
       case 'set_entity_data': {
         if (!sameId(params.runtime_entity_id, this.localRuntimeId)) return false
-        const flags = restatedFlags(params)
+        const flags = restatedFlags(params, this.physics.olderFlags)
         if (!flags) return false
         this.schedule(state => this.actorFlags(state, flags))
         return true
@@ -519,7 +520,9 @@ export function flagValue (value: unknown, name: string): boolean | undefined {
 // The actor flags a set_entity_data packet restates, the box height it sends with a pose, and the box width of a size
 // restated without the flags (an actor data dump's width, sent with its flags, sizes nothing: 1.21.132 and 1.26.51
 // pf_elytra_glide); null when none.
-export function restatedFlags (params: Record<string, any>): StampedFlags | null {
+// `older`: the word of a client before 1.19.50, each flag a bit lower, or of one before 1.17.10, which has no flags of
+// the blocks it climbs either.
+export function restatedFlags (params: Record<string, any>, older?: 'lower' | 'without climbing'): StampedFlags | null {
   const out: StampedFlags = { tick: Number(params.tick) }
   let found = false
   const sized = !(params.metadata || []).some((item: { key: string }) => item.key === 'flags')
@@ -527,7 +530,8 @@ export function restatedFlags (params: Record<string, any>): StampedFlags | null
     if (item.key === 'flags' || item.key === 'flags_extended') {
       const raw = item.key === 'flags_extended' ? rawWord(item.value) : undefined
       for (const name of item.key === 'flags' ? FLAGS_WORD : EXTENDED_FLAGS_WORD) {
-        const on = raw !== undefined ? ((raw >> BigInt(EXTENDED_BITS[name]!)) & 1n) === 1n : flagValue(item.value, WIRE_NAMES[name] || name)
+        if (older === 'without climbing' && (name === 'inAscendableBlock' || name === 'overDescendableBlock')) continue
+        const on = raw !== undefined ? ((raw >> BigInt(EXTENDED_BITS[name]! - (older ? 1 : 0))) & 1n) === 1n : flagValue(item.value, WIRE_NAMES[name] || name)
         if (on !== undefined) {
           out[name] = on
           found = true
