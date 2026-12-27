@@ -38,6 +38,8 @@ export interface Vehicle {
   buoyancyData?: string | undefined
   // the turn rate the mount set it off with (the link's angular velocity), taken when its simulation starts
   angularVelocity?: number | undefined
+  // the ticks the client has had it: before 1.20.60 its paddles' clock and its wave run from then (undefined: from the mount)
+  age?: number | undefined
   // whether the player's client simulates it (a boat the player controls)
   predicted: boolean
   // whether the rider sits in its controlling seat (undefined: it does)
@@ -121,7 +123,9 @@ export function moveVehicle (ctx: Ctx, vehicle: Vehicle): void {
 
 // One tick of a boat the player steers. `roll` draws the big-wave chance (uniform in [0, 1)).
 export function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, roll: () => number = Math.random): void {
-  const boat = vehicle.boat ?? (vehicle.boat = { ...newBoatState(), yRotD: f(vehicle.angularVelocity ?? 0) })
+  const boat = vehicle.boat ?? (vehicle.boat = { ...newBoatState(), yRotD: f(vehicle.angularVelocity ?? 0), localTick: vehicle.age ?? 0 })
+  // a boat at rest has waved a twentieth a tick
+  if (boat.buoyancy.timer === 0 && vehicle.age) for (let i = 0; i < vehicle.age; i++) advanceTimer(boat.buoyancy, { x: 0, y: 0, z: 0 }, 1, !!ctx.boatFastMath)
   // the settings follow the entity's buoyancy data as it changes; the wave timer runs on
   if (vehicle.buoyancyData !== undefined && vehicle.buoyancyData !== boat.buoyancyData) {
     boat.buoyancy = buoyancyFromData(vehicle.buoyancyData, boat.buoyancy)

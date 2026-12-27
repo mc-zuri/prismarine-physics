@@ -76,6 +76,10 @@ describe('bedrock tick/vehicle', () => {
     const fresh = boat()
     simulateBoat(ctx(FLAT), fresh, { move: { x: 0, z: 0 }, up: false })
     assert.ok(fresh.boat, 'a boat state is made on the first tick')
+    const old = boat({ age: 20 })
+    simulateBoat(ctx(FLAT), old, { move: { x: 0, z: 0 }, up: false }, () => 0.5)
+    const waved = old.boat!.buoyancy.timer
+    assert.deepStrictEqual([old.boat!.localTick - fresh.boat!.localTick, waved > 0.9 && waved < 1.1], [20, true], 'its clocks run from its age')
   })
 
   it('reads its buoyancy settings from the entity data as it changes, the wave timer running on', () => {
