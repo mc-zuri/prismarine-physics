@@ -59,6 +59,7 @@ export function decideSprint (ctx: Ctx, entity: Simulated, tick: TickState): Spr
   // older versions reads it)
   tick.wasSprinting = !!st.decidedSprinting
   st.actions = new Set()
+  st.entryFlow = undefined
   if (entity.itemUseStarted) st.actions.add('startUsingItem')
   entity.itemUseStarted = false
   tickTriggerTimers(st)
