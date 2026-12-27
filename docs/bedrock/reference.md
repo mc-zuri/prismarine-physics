@@ -104,7 +104,7 @@ Climbing: ladders, vines and scaffolding before the move, pushing into a climbab
 
 Dolphin's Grace in the tick: the look for dolphins and the swim speed multiplier after the pose is decided, and the boost's countdown at the end of the tick.
 
-- `function dolphinBoost (ctx: Ctx, entity: Simulated, tick: TickState): void` -- A swimming player looks for dolphins when its countdown runs out (the world's `dolphinsNear`), the first time after 60 ticks of swimming; one found renews the boost. The multiplier follows the swimming flag and the boost.
+- `function dolphinBoost (ctx: Ctx, entity: Simulated, tick: TickState): void` -- A swimming player looks for dolphins when its countdown runs out (the world's `dolphinsNear`), the first time after 60 ticks of swimming; one found renews the boost. The multiplier follows the swimming flag and the boost. The countdown goes on with the next swim, or from 1.26.70 starts over (1.26.70.3 pf_dolphin_boost); before 1.21.0 it goes by the swimming flag the tick started with (1.20.80.5).
 - `function tickMovementEffects (entity: Simulated): void` -- The boost counts down a tick.
 
 ### `tick/intent.ts`

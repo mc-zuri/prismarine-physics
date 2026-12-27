@@ -193,6 +193,7 @@ export function decidePose (ctx: Ctx, entity: Simulated, tick: TickState, sprint
     unblockedToStand: room.stand,
     unblockedToSneak: room.sneak,
     unblockedToCrawl: room.crawl,
+    crawlSupported: !ctx.noCrawl,
     wasInWater: entity.isInWater,
     move: st.input!.move
   })

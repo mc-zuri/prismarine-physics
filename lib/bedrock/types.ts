@@ -429,6 +429,12 @@ export interface Ctx {
   waterDragBeforeMove?: boolean | undefined
   // before 1.20.60: the tick that starts or stops flying already slows by it
   fliesAtOnce?: boolean | undefined
+  // before 1.20.10 nobody crawls: who has no room to stand or sneak stands in the blocks
+  noCrawl?: boolean | undefined
+  // before 1.21.0 (seen on 1.20.80): the countdown to the look for dolphins goes by the swimming flag of the tick's start
+  dolphinScanLags?: boolean | undefined
+  // from 1.26.70: the countdown starts over when the player does not swim
+  dolphinScanRestarts?: boolean | undefined
   // before 1.19.30 (seen up to 1.18.30, not on 1.19.80): the sneak key sneaks while flying too
   sneaksFlying?: boolean | undefined
   // before 1.26.20: the fast-math glide (a division by the horizontal length taken as a product with its reciprocal,

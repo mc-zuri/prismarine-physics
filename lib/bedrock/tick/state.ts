@@ -18,6 +18,8 @@ export interface TickState {
   sprinting: boolean
   // the sprint the last tick left
   wasSprinting: boolean
+  // the swimming flag the tick started with
+  swamBefore: boolean
   // a sprint starts this tick, also one the server's flags or attribute had taken
   startsSprint: boolean
   sneaking: boolean
@@ -57,6 +59,7 @@ export function newTick (control: Control): TickState {
     travel: { x: 0, z: 0 },
     sprinting: false,
     wasSprinting: false,
+    swamBefore: false,
     startsSprint: false,
     sneaking: false,
     teleported: false,

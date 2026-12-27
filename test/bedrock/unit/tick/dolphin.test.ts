@@ -35,6 +35,22 @@ describe('bedrock tick/dolphin', () => {
     assert.deepStrictEqual([world.asked, s.entity.bedrock.dolphinScanTimer], [1, 59], 'not again until the countdown runs out')
   })
 
+  it('goes on with the countdown in the next swim, or from 1.26.70 starts it over', () => {
+    const after = (dolphinScanRestarts: boolean) => {
+      const s = start(withDolphins(true), { swimming: false, dolphinScanTimer: 40 })
+      dolphinBoost({ ...s.c, dolphinScanRestarts }, s.entity, s.tick)
+      return s.entity.bedrock.dolphinScanTimer
+    }
+    assert.deepStrictEqual([after(false), after(true)], [40, 60])
+  })
+
+  it('counts by the swimming flag of the tick\'s start before 1.21.0', () => {
+    const s = start(withDolphins(true), { swimming: false, dolphinScanTimer: 40 })
+    s.entity.bedrock.swimming = true
+    dolphinBoost({ ...s.c, dolphinScanLags: true }, s.entity, s.tick)
+    assert.strictEqual(s.entity.bedrock.dolphinScanTimer, 40)
+  })
+
   it('does not look without a way to find dolphins, nor out of a swim', () => {
     const none = start(FLAT, { swimming: true, dolphinScanTimer: 1 })
     dolphinBoost(none.c, none.entity, none.tick)

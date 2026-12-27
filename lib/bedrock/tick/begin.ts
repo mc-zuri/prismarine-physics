@@ -132,6 +132,7 @@ export function beginTick (ctx: Ctx, entity: Player): { tick: TickState, entity:
 
   tick.flying = clientFlying(st, !!entity.flying)
   st.flewBefore = tick.flying
+  tick.swamBefore = !!st.swimming
   tick.flyIntent = entity.flyIntent === undefined ? tick.flying : !!entity.flyIntent
   syncGlideFlag(simulated)
   st.flightFrictionOverride = undefined
