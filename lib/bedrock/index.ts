@@ -7,7 +7,7 @@
 // Optional extensions: `bedrockYaw` / `bedrockPitch` (degrees) override the radian angles; `control.raw` carries the
 // other raw key bits and `control.analogMoveVector` a stick; `control.moveVector` an already cooked move.
 import { Box } from './math/box.ts'
-import { paired, scalar } from './math/crt.ts'
+import { paired, scalar, type SinCos } from './math/crt.ts'
 import { f, VELOCITY_EPSILON } from './math/float.ts'
 import { collide } from './movement/collision.ts'
 import { boxIsCurrent } from './movement/player-box.ts'
@@ -111,6 +111,8 @@ export interface BedrockPhysics extends Settings {
   // whether the build is compiled with fast math (before 1.26.20): what follows the entities the server moves takes it
   // (PredictedMovementOptions.fastMath)
   fastMath: boolean
+  // the sine and cosine of an angle in degrees as the build computes them, for a caller that places a rider itself
+  sinCosDeg: (deg: number) => SinCos
   // whether the client follows the entities the server moves through the predicted-movement history (before 1.26.60);
   // from 1.26.60 each move only sets where the entity's interpolator heads, three steps to it, from the next tick
   // (PredictedMovementOptions.history)
@@ -184,6 +186,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   physics.predictsHorses = versionAtLeast(registry, 1, 26, 10)
   physics.predictsBoats = versionAtLeast(registry, 1, 26, 10)
   physics.fastMath = !modernRules
+  physics.sinCosDeg = trig.sinCosDeg
   // (1.26.60.5's recordings: a horse the server turned on the tick the player got on it starts the ride a third of the
   // way there, protocol.horse_jump)
   physics.followsHistory = !versionAtLeast(registry, 1, 26, 60)

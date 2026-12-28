@@ -22,6 +22,14 @@ describe('bedrock physics object', () => {
     assert.ok(!versionAtLeast({}, 1, 26, 20))
   })
 
+  it('gives the sine and cosine of its build', () => {
+    // (an angle where the routine of 1.26.20 rounds the other way than the nearest float, from a horse ride on 1.26.51)
+    const degrees = f(43.83319854736328)
+    assert.strictEqual(f(Math.sin(f(degrees * f(0.017453292)))), 0.6925612092018127)
+    assert.strictEqual(Physics(registry('1.26.51'), FLAT).sinCosDeg(degrees).sin, 0.6925612688064575)
+    assert.deepStrictEqual(Physics(registry('1.26.10'), FLAT).sinCosDeg(0), { sin: 0, cos: 1 })
+  })
+
   it('carries the default tunables', () => {
     const settings = defaultSettings()
     assert.deepStrictEqual([settings.gravity, settings.jumpVelocity, settings.eyeHeight, settings.movementSpeedAttribute], [0.08, f(0.42), 1.6200100183486938, 'minecraft:movement'])
