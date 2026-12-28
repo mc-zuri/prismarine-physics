@@ -30,6 +30,9 @@ describe('bedrock solid entities', () => {
     const inside = SOLID_ENTITY_DEPENETRATION
     assert.deepStrictEqual(moveDepenetrationLimit(withBoat, player(0), 0), { x: inside, y: inside, z: inside }, 'inside: one way at 0.1')
     assert.deepStrictEqual(moveDepenetrationLimit(withBoat, player(0), DepenetrationBit.stuckItem), { x: 1, y: 1, z: 1 }, 'a stuck item is never engaged')
+    const free = { x: 1, y: 1, z: 1 }, none = { x: 0, y: 0, z: 0 }
+    assert.deepStrictEqual([0, DepenetrationBit.penetrated, DepenetrationBit.stuckInCollider].map(bits => moveDepenetrationLimit(withBoat, player(0), bits, 'twice')), [free, free, none], 'before 1.19.60: lifted until it is stuck')
+    assert.deepStrictEqual([player(0), player(1)].map(box => moveDepenetrationLimit(withBoat, box, 0, 'never')), [none, free], 'before 1.21.0: not lifted')
     const far: World = { getBlock: FLAT.getBlock, solidEntityBoxes: () => [] }
     assert.deepStrictEqual(moveDepenetrationLimit(far, player(0), 0), { x: 1, y: 1, z: 1 })
   })

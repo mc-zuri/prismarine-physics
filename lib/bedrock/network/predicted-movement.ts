@@ -93,6 +93,8 @@ export interface PredictedMovementOptions {
   interpolates?: boolean;
   // the fast-math builds before 1.26.20: the window's gap over 50 ms is taken as the gap times 0.02
   fastMath?: boolean;
+  // before 1.21.0: a start that the window's edge has not reached yet is waited for, not lerped back from
+  waits?: boolean | undefined;
   // the client keeps the history (default): without it (from 1.26.60) each move only sets where the interpolator heads
   history?: boolean;
 }
@@ -156,6 +158,7 @@ export class PredictedMovement {
   predicts: boolean;
   interpolates: boolean;
   fastMath: boolean;
+  waits: boolean;
   history: boolean;
   sequence: SequenceCounter;
   // mDisableConditions: bit 0 while the client simulates the entity itself (a boat its rider steers), bit 1 while the
@@ -182,6 +185,7 @@ export class PredictedMovement {
     this.predicts = !!options.predicts;
     this.interpolates = options.interpolates ?? true;
     this.fastMath = !!options.fastMath;
+    this.waits = !!options.waits;
     this.history = options.history ?? true;
     this.sequence = options.sequence ?? GLOBAL_SEQUENCE;
     this.runtime.lastMoveTime = this.runtime.lastMotionTime = options.time ?? 0;
@@ -189,7 +193,7 @@ export class PredictedMovement {
 
   // A copy that shares nothing with this one but the sequence counter.
   clone(): PredictedMovement {
-    const copy = new PredictedMovement({ windowTicks: this.windowTicks, predicts: this.predicts, interpolates: this.interpolates, fastMath: this.fastMath, history: this.history, sequence: this.sequence });
+    const copy = new PredictedMovement({ windowTicks: this.windowTicks, predicts: this.predicts, interpolates: this.interpolates, fastMath: this.fastMath, waits: this.waits, history: this.history, sequence: this.sequence });
     const items = new Map<HistoryItem, HistoryItem>();
     const item = (it: HistoryItem | null): HistoryItem | null => {
       if (!it) return null;
@@ -442,7 +446,7 @@ export class PredictedMovement {
       const span = toMs(t1 - t0);
       const lo = toMs(edge - t0);
       let ratio = 1;
-      if (lo <= span) ratio = f(f(lo) / f(span));
+      if (lo <= span) ratio = f(f(this.waits ? Math.max(lo, 0) : lo) / f(span));
       // (two items less than a millisecond apart are not lerped across)
       factor = t1 - t0 + 999_999 >= 1_999_999 || t1 - t0 + 999_999 < 0 ? ratio : 1;
     }

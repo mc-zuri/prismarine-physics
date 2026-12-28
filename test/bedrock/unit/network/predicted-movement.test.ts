@@ -90,6 +90,17 @@ describe('bedrock network/predicted-movement', () => {
     assert.strictEqual(pm.clone().interpolates, false)
   })
 
+  it('waits for a start that the edge has not reached, before 1.21.0', () => {
+    const heads = [false, true].map(waits => {
+      const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(10), waits })
+      pm.addMove(pos(4), rot, 0, false, packet(10))
+      pm.addMove(pos(5), rot, 0, false, packet(11))
+      pm.tickNextPosition(tick(11))
+      return Math.sign(pm.clone().interpolator.pos.x - pos(4).x) + Number(pm.clone().waits)
+    })
+    assert.deepStrictEqual(heads, [-1, 1])
+  })
+
   it('needs a start item at or before the edge, or exactly two items', () => {
     const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(10) })
     pm.addMove(pos(0), rot, 0, false, packet(10))

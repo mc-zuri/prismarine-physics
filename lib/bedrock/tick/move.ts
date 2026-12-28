@@ -62,11 +62,14 @@ export function requestMove (ctx: Ctx, entity: Simulated, tick: TickState): void
 
 // The depenetration limit of a move: from the state the previous moves left, raised to 0.1 with a solid entity (a
 // boat) near; a solid entity the player is inside makes it a one-way collider, which engages the push at 0.1.
-export function moveDepenetrationLimit (world: World, aabb: BoxLike, bits: number): Vec3Like {
+// `lifts`: before 1.21.0 a boat that rises into the player lifts it two ticks running at most, or never, and the
+// player then falls through it.
+export function moveDepenetrationLimit (world: World, aabb: BoxLike, bits: number, lifts?: 'twice' | 'never'): Vec3Like {
   const R = SOLID_ENTITY_REACH
   const near = world.solidEntityBoxes ? world.solidEntityBoxes(new Box(aabb.minX - R, aabb.minY - R, aabb.minZ - R, aabb.maxX + R, aabb.maxY + R, aabb.maxZ + R)) : []
   if (!near.length) return depenetrationLimit(bits)
   const inside = near.some(b => b.minX < aabb.maxX && b.maxX > aabb.minX && b.minY < aabb.maxY && b.maxY > aabb.minY && b.minZ < aabb.maxZ && b.maxZ > aabb.minZ)
+  if (lifts) return inside && (lifts === 'never' || (bits & DepenetrationBit.stuckInCollider)) ? { x: 0, y: 0, z: 0 } : depenetrationLimit(bits)
   return withSolidEntityOverride(depenetrationLimit(inside ? bits | DepenetrationBit.alwaysOneWay : bits))
 }
 
@@ -85,7 +88,7 @@ export function sweepMove (ctx: Ctx, entity: Simulated, tick: TickState): void {
   const bits = st.depenetrationBits || 0
   const report: SweepReport = { totalClip: 0 }
   const aabb = st.aabb!
-  const limit = moveDepenetrationLimit(ctx.world, aabb, bits)
+  const limit = moveDepenetrationLimit(ctx.world, aabb, bits, ctx.boatsLift)
   tick.applied = moveWithCollisions(ctx.world, aabb.clone(), tick.requested, !!entity.onGround, ctx.settings.stepHeight, !!st.descendThroughBlock, limit, report, { leatherBoots: !!entity.leatherBoots, fallDistance: st.fallDistance || 0 }, { client: ctx.clientStep, flying: tick.flying })
   // (before 1.17.0 the input reports the height a step slides up to: the step's tick the height before it, each tick
   // after 0.4 of what was left below, without end (the input packet subtracts it); from 1.17.0 to 1.20.70 the input
