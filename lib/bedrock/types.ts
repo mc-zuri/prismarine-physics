@@ -174,6 +174,8 @@ export interface BedrockState {
   wasJumping?: boolean | undefined
   // the same a tick earlier, for a ride that goes by the last tick's input
   wasJumpingBefore?: boolean | undefined
+  // the rotation of the last tick, in degrees: a horse goes by it where the vehicles have their tick first
+  look?: { yaw: number, pitch: number } | undefined
   wasChangeHeight?: boolean | undefined
   wasSneaking?: boolean | undefined
   wasRunning?: boolean | undefined
@@ -461,7 +463,7 @@ export interface Ctx {
   // before 1.19.10 a boat or a horse goes by the rider's input of the tick before
   rideLagsInput?: boolean | undefined
   // until 1.17.10 and from 1.18.10 to 1.19.0: the vehicle has its tick before the rider's keys are read, so who gets off
-  // does so from where the last tick has put it
+  // does so from where the last tick has put it, and a horse turns by the look of the tick before
   vehiclesFirst?: boolean | undefined
   // before 1.20.60 who gets off a rearing horse does so from where that has moved it, and a horse that lands rears until
   // the caller takes its `standing`

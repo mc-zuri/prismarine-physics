@@ -210,8 +210,9 @@ function moveHorse (ctx: Ctx, vehicle: Vehicle, stepHeight: number): void {
   vehicle.onGround = yCollided ? requested.y < 0 : (startedOnGround && requested.y === 0)
 }
 
-// One tick of a horse the player steers. `rider` is the player: its jump, its rotation and its move vector this tick.
-export function simulateHorse (ctx: Ctx, vehicle: Vehicle, rider: Simulated): void {
+// One tick of a horse the player steers. `rider` is the player: its jump, its rotation and its move vector this tick;
+// `look` is the rotation it goes by when that is not this tick's.
+export function simulateHorse (ctx: Ctx, vehicle: Vehicle, rider: Simulated, look = { yaw: yawOf(rider), pitch: pitchOf(rider) }): void {
   const horse = vehicle.horse ?? (vehicle.horse = newHorseState())
   const st = rider.bedrock
   const input = st.input!
@@ -224,7 +225,7 @@ export function simulateHorse (ctx: Ctx, vehicle: Vehicle, rider: Simulated): vo
   }
   const wasOnGround = !!vehicle.onGround
   vehicle.posPrev = { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z }
-  steer(vehicle, yawOf(rider), pitchOf(rider))
+  steer(vehicle, look.yaw, look.pitch)
   // the rider's move: the strafe halved, a backward move quartered
   const move = input.move
   let strafe = f(0.5 * move.x)

@@ -259,6 +259,16 @@ describe('bedrock tick/vehicle', () => {
     assert.deepStrictEqual([seated.pos.x, seated.pos.z], [0.5, 0.5])
   })
 
+  it('turns a horse by the look of the tick before where the vehicles have their tick first', () => {
+    const pitches = (vehiclesFirst: boolean): number[] => {
+      const p = player([0.5, 1, 0.5], { vehicle: { ...boat({ kind: 'horse', pos: new Vec3(0.5, 0, 0.5) }), movementSpeed: 0.2 }, bedrockYaw: 0, bedrockPitch: 0 }), c = { ...ctx(FLAT), vehiclesFirst }
+      simulatePlayer(c, p)
+      p.bedrockPitch = -60
+      return [1, 2].map(() => { simulatePlayer(c, p); return p.vehicle!.pitch })
+    }
+    assert.deepStrictEqual([pitches(false), pitches(true)], [[-30, -30], [0, -30]])
+  })
+
   it('leaves the rider of a chest boat over water where its box was, on the seat turned by the yaw alone', () => {
     const v = boat({ kind: 'chest_boat', pos: new Vec3(0.5, 5, 0.5), vel: new Vec3(0, 0, -0.4), yaw: 270, seat: { x: 0.2, y: f(1.02001), z: 0 }, onGround: false })
     const rider = player([0.5, 6, 0.5], { vehicle: v })
