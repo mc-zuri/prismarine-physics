@@ -46,7 +46,7 @@ describe('bedrock movement/player-box', () => {
     assert.strictEqual(ensureBox(p, 1.8, 0.3).aabb, box)
     ensureBox(p, 0.6, 0.3)
     assert.strictEqual(st.aabb, box)
-    assert.deepStrictEqual([box!.minY, box!.maxY, st.height], [1, f(1 + f(0.6)), 0.6])
+    assert.deepStrictEqual([box!.minY, box!.maxY, st.height], [1, f(1 + f(0.6)), f(0.6)])
     assert.deepStrictEqual([p.pos.x, p.pos.z], [f((box!.minX + box!.maxX) * 0.5), f((box!.minZ + box!.maxZ) * 0.5)])
     assert.ok(boxIsCurrent(st, p.pos))
     // a box built around a position whose centre is a float32 step off it: the resize starts from the position
@@ -55,6 +55,14 @@ describe('bedrock movement/player-box', () => {
     assert.notStrictEqual(f((offBox.minX + offBox.maxX) * 0.5), -0.28585031628608704)
     ensureBox(off, 0.6, 0.3)
     assert.deepStrictEqual([offBox.minX, offBox.maxX], [f(-0.28585031628608704 - f(0.3)), f(-0.28585031628608704 + f(0.3))])
+  })
+
+  it('keeps the box at the same float32 height', () => {
+    const p = player([0.5, 1, 0.5])
+    const box = ensureBox(p, f(1.8), 0.3).aabb!
+    box.minX = 0.2031947672367096
+    ensureBox(p, 1.8, 0.3)
+    assert.strictEqual(box.minX, 0.2031947672367096)
   })
 
   it('drops the box so the next tick rebuilds it', () => {

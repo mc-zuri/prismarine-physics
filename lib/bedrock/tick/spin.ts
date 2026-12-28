@@ -30,6 +30,7 @@ export function spinAttack (entity: Simulated, tick: TickState, table?: Float32A
       })
       entity.vel.set(f(entity.vel.x + impulse.x), f(entity.vel.y + impulse.y), f(entity.vel.z + impulse.z))
     }
+    st.saidHeight = st.height
     st.spinning = true
     st.spinTicks = 0
     st.actions!.add('startSpinAttack')

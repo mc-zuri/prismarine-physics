@@ -361,6 +361,7 @@ export class BedrockSession {
     // (a width sizes the box again whether or not it is the one the player has)
     if (flags.width !== undefined) changed.width = flags.width
     if (!Object.keys(changed).length) return
+    if (flags.whole) changed.whole = true
     this.physics.setActorFlags(state, changed)
     // the tick's frame is taken after the packets that land between ticks: a later restatement compares with this
     const view = this.rewind.snapshots.get(this.rewind.current - 1)
@@ -550,6 +551,7 @@ export function restatedFlags (params: Record<string, any>, older?: 'lower' | 'w
       }
     } else if (item.key === 'boundingbox_height' && typeof item.value === 'number') {
       out.height = item.value
+      if (!sized && params.metadata.some((other: { key: string }) => other.key === 'boundingbox_width')) out.whole = true
       found = true
     } else if (item.key === 'boundingbox_width' && typeof item.value === 'number' && sized) {
       out.width = item.value

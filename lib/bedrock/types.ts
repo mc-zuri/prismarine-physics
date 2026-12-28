@@ -208,6 +208,8 @@ export interface BedrockState {
   // the riptide spin, and the ticks it has run
   spinning?: boolean | undefined
   spinTicks?: number | undefined
+  // the box height last said before a spin, or by the server since: a spin does not write its own
+  saidHeight?: number | undefined
   view?: Vec3Like | undefined
 
   climbable?: ClimbableKind | null | undefined

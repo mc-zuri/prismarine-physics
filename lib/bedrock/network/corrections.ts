@@ -115,6 +115,8 @@ export interface ActorFlags {
   height?: number | undefined
   // the box width the server restated (with the scale: an effect ending)
   width?: number | undefined
+  // the height came with everything else that the server knows of the player
+  whole?: boolean | undefined
 }
 
 // The actor flags a server restates.
@@ -123,7 +125,7 @@ export const ACTOR_FLAG_NAMES = ['sneaking', 'sprinting', 'swimming', 'gliding',
 // The server's restated flags overwrite the player's own; a box height resizes the box, keeping its feet. With
 // `aroundHalfWidth` a new height also rebuilds the box around the position, that half width on x and z (the client
 // sets the size as it takes the packet's data); a height the box already has leaves it from 1.20.10 (`sameLeavesBox`),
-// before that rebuilds it too. A restated width rebuilds the box around the position at that width, the same width or
+// before that rebuilds it too, unless it comes with all of the player's data (1.19.80 pf_elytra_glide). A restated width rebuilds the box around the position at that width, the same width or
 // not (1.21.132 pf_effects: the scale, width and height restated together without a pose).
 export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidth?: number, sameLeavesBox = false): void {
   const st = stateOf(entity)
@@ -133,12 +135,14 @@ export function setActorFlags (entity: Player, flags: ActorFlags, aroundHalfWidt
   }
   if (typeof flags.gliding === 'boolean') entity.elytraFlying = flags.gliding
   if (typeof flags.height === 'number') {
-    const same = st.height !== undefined && f(st.height) === f(flags.height)
+    const last = st.saidHeight ?? st.height
+    const same = last !== undefined && f(last) === f(flags.height)
+    if (st.saidHeight !== undefined) st.saidHeight = st.spinning ? flags.height : undefined
     st.poseHeight = f(flags.height)
     if (st.aabb) {
       st.aabb.maxY = f(st.aabb.minY + st.poseHeight)
       st.height = st.poseHeight
-      if (aroundHalfWidth !== undefined && !(same && sameLeavesBox)) {
+      if (aroundHalfWidth !== undefined && !(same && (sameLeavesBox || flags.whole))) {
         const half = f(aroundHalfWidth)
         st.aabb.minX = f(entity.pos.x - half)
         st.aabb.maxX = f(entity.pos.x + half)

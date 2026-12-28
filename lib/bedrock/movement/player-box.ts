@@ -34,10 +34,11 @@ export function boxIsCurrent (st: BedrockState | undefined, pos: Vec3Like): bool
 // the position, not the box's centre, which a box rebuilt around a position can miss by a float32 step; before 1.20.40
 // only the top moves, `heightOnly`, and from 1.20.10 x and z are rebuilt around the position on the next tick,
 // `recentreLate`), or rebuilt around the position when something else moved the player. Returns the player's state.
-export function ensureBox (entity: Player, height: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState {
+export function ensureBox (entity: Player, size: number, halfWidth: number, heightOnly = false, recentreLate = false): BedrockState {
   const st = entity.bedrock
   const pos = entity.pos
   const w = f(halfWidth)
+  const height = f(size)
   if (st && boxIsCurrent(st, pos)) {
     if (st.recentrePending && st.height === height) {
       st.recentrePending = false

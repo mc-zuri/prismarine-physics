@@ -67,6 +67,24 @@ describe('bedrock network/corrections', () => {
     assert.deepStrictEqual([older.bedrock!.aabb!.minX, older.bedrock!.aabb!.maxX], [f(0.5 - f(0.3)), f(0.5 + f(0.3))])
   })
 
+  it('leaves the box alone for the height it has in all of the player\'s data, in any version', () => {
+    const p = player([0.5, 2, 5.5], { bedrock: { height: f(0.6), aabb: new Box(0.2031947672367096, 1, 5.2, 0.8031948208808899, 1.6, 5.8) } })
+    setActorFlags(p, { height: 0.6, whole: true }, 0.3)
+    assert.strictEqual(p.bedrock!.aabb!.minX, 0.2031947672367096)
+  })
+
+  it('takes the first height said during a spin for a new one: a spin does not write its own', () => {
+    const p = player([0.5, 2, 5.5], { bedrock: { height: f(0.6), saidHeight: f(1.8), spinning: true, aabb: new Box(0.2031947672367096, 1, 5.2, 0.8031948208808899, 1.6, 5.8) } })
+    setActorFlags(p, { height: 0.6 }, 0.3, true)
+    const box = p.bedrock!.aabb!
+    assert.deepStrictEqual([box.minX, p.bedrock!.saidHeight], [f(0.5 - f(0.3)), 0.6])
+    box.minX = 0.2031947672367096
+    setActorFlags(p, { height: 0.6 }, 0.3, true)
+    assert.strictEqual(box.minX, 0.2031947672367096)
+    setActorFlags(p, { height: 1.8, spinning: false }, 0.3, true)
+    assert.strictEqual(p.bedrock!.saidHeight, undefined)
+  })
+
   it('writes the restated flags and the box height, keeping the feet', () => {
     const p = player(undefined, { bedrock: { aabb: new Box(0, 1, 0, 1, 2.8, 1) } })
     setActorFlags(p, { sneaking: true, gliding: true, height: 1.49 })
