@@ -202,8 +202,8 @@ export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
     // no spot: the centre of the rider's own box (in a vehicle the client simulates, built where it was at the start of
     // the last tick; in one the server moves, where it was last seated), its eye 0.001 above the centre plus the eye
     // height
-    // (before 1.19.10 where the last tick has put it)
-    const from = !vehicle.predicted ? entity.pos : ctx.rideLagsInput ? { x: seat.x, y: feetY, z: seat.z } : (entity.bedrock?.seatedAt ?? entity.pos)
+    // (where the vehicles go first, where the last tick has put it)
+    const from = !vehicle.predicted ? entity.pos : ctx.vehiclesFirst ? { x: seat.x, y: feetY, z: seat.z } : (entity.bedrock?.seatedAt ?? entity.pos)
     const box = { minX: f(from.x - w), minY: from.y, minZ: f(from.z - w), maxX: f(from.x + w), maxY: f(from.y + f(ctx.settings.playerHeight)), maxZ: f(from.z + w) }
     const centre = (min: number, max: number): number => f(f(f(max - min) * 0.5) + min)
     const eyeY = f(f(centre(box.minY, box.maxY) + eye) + f(0.001))

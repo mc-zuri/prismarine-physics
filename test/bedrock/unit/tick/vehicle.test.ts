@@ -239,7 +239,7 @@ describe('bedrock tick/vehicle', () => {
     }
     assert.strictEqual(rises.indexOf(true), 10, 'let go in the ninth')
     const seated = player([0.5, 1, 0.5], { vehicle: boat(), bedrock: { seatedAt: { x: 2.25, y: 3, z: -1.5 } } as any })
-    dismount({ ...ctx(EMPTY), rideLagsInput: true }, seated)
+    dismount({ ...ctx(EMPTY), vehiclesFirst: true }, seated)
     assert.deepStrictEqual([seated.pos.x, seated.pos.z], [0.5, 0.5])
   })
 
