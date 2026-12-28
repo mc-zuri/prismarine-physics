@@ -49,13 +49,16 @@ export function fitsAt (world: World, pos: Vec3Like, size: Vec3Like): boolean {
 }
 
 // The way the vehicle moves (the larger horizontal axis of its last move), and the side to its left; standing still,
-// west with north to the side.
-export function directionPose (pos: Vec3Like, posPrev: Vec3Like): { forward: Vec3Like, side: Vec3Like } {
+// west with north to the side. `falls` (before 1.20.60): the fall is an axis of the move too, so a vehicle that mostly
+// falls has no side, and the first spot is its own column (1.19.80.2 pf_horse).
+export function directionPose (pos: Vec3Like, posPrev: Vec3Like, falls = false): { forward: Vec3Like, side: Vec3Like } {
   const dx = f(pos.x - posPrev.x)
   const dz = f(pos.z - posPrev.z)
-  if (!(f(f(dz * dz) + f(dx * dx)) > STATIONARY)) return { forward: { x: -1, y: 0, z: 0 }, side: { x: 0, y: 0, z: -1 } }
+  const dy = falls ? f(pos.y - posPrev.y) : 0
+  if (!(f(f(f(dz * dz) + f(dx * dx)) + f(dy * dy)) > STATIONARY)) return { forward: { x: -1, y: 0, z: 0 }, side: { x: 0, y: 0, z: -1 } }
   const keepX = Math.abs(dz) < Math.abs(dx) ? dx : 0
   const keepZ = Math.abs(dx) <= Math.abs(dz) ? dz : 0
+  if (Math.abs(dy) > Math.max(Math.abs(dx), Math.abs(dz))) return { forward: { x: 0, y: Math.sign(dy), z: 0 }, side: { x: 0, y: 0, z: 0 } }
   const inv = f(1 / f(Math.sqrt(f(f(keepZ * keepZ) + f(keepX * keepX)))))
   const forward = { x: f(keepX * inv), y: 0, z: f(keepZ * inv) }
   return { forward, side: { x: -forward.z, y: 0, z: forward.x } }
@@ -93,13 +96,13 @@ export function searchDismountColumn (world: World, anchor: Vec3Like, size: Vec3
 
 // The rider's position (feet) after it leaves the vehicle: the seat moved to the free spot, standing on its floor
 // (0.001 above); where there is none, where it sits (the rider box's feet). `standing`: whether it stands on a floor.
-// `byRider`: the rider leaves by itself (else the server takes it off).
-export function dismountPosition (world: World, vehicle: { pos: Vec3Like, posPrev?: Vec3Like | undefined }, seat: Vec3Like, riderBox: BoxLike, byRider = true): Vec3Like & { standing: boolean } {
+// `byRider`: the rider leaves by itself (else the server takes it off). `falls`: as in directionPose.
+export function dismountPosition (world: World, vehicle: { pos: Vec3Like, posPrev?: Vec3Like | undefined }, seat: Vec3Like, riderBox: BoxLike, byRider = true, falls = false): Vec3Like & { standing: boolean } {
   const base = vehicle.pos
   const floored = { x: Math.floor(base.x), y: Math.floor(base.y), z: Math.floor(base.z) }
   const anchor = { x: floored.x + 0.5, y: floored.y, z: floored.z + 0.5 }
   const size = { x: f(riderBox.maxX - riderBox.minX), y: f(riderBox.maxY - riderBox.minY), z: f(riderBox.maxZ - riderBox.minZ) }
-  const { forward, side } = directionPose(base, vehicle.posPrev ?? base)
+  const { forward, side } = directionPose(base, vehicle.posPrev ?? base, falls)
   const found = byRider ? searchDismount(world, anchor, size, forward, side) : searchDismountColumn(world, anchor, size)
   if (!found) return { x: seat.x, y: riderBox.minY, z: seat.z, standing: false }
   return { x: f(seat.x + found.offset.x), y: f(f(f(floored.y + found.rise) + found.offset.y) + f(0.001)), z: f(seat.z + found.offset.z), standing: true }

@@ -34,6 +34,15 @@ describe('bedrock vehicle/dismount', () => {
     assert.deepStrictEqual([plain(north.forward), plain(north.side)], [[0, 0, -1], [1, 0, 0]])
   })
 
+  it('has no side for a vehicle that mostly falls, where the fall counts', () => {
+    const at = { x: f(0.1), y: -0.5, z: 0 }
+    const from = { x: 0, y: 0, z: 0 }
+    assert.deepStrictEqual(plain(directionPose(at, from).forward), [1, 0, 0])
+    const falling = directionPose(at, from, true)
+    assert.deepStrictEqual([plain(falling.forward), plain(falling.side)], [[0, -1, 0], [0, 0, 0]])
+    assert.deepStrictEqual(plain(directionPose({ ...at, y: f(-0.05) }, from, true).forward), [1, 0, 0])
+  })
+
   it('searches the sides first, then around, then a level up; none when there is no floor', () => {
     const anchor = { x: 0.5, y: 0, z: 0.5 }
     const forward = { x: -1, y: 0, z: 0 }
