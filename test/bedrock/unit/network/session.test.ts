@@ -427,7 +427,21 @@ describe('bedrock network/session', () => {
       assert.ok(p.vehicle!.pos.x > 2.9, 'installed on tick 2 and simulated since')
     })
 
-    it('is dropped without a predicted vehicle or before the history, filed with no vehicle in its frame', () => {
+    it('is filed for the turn alone, and installs it', () => {
+      const s = session()
+      const p = player([0.5, 0, 0.5], { vehicle: boat(0.5) })
+      for (let t = 1; t <= 3; t++) s.tick(p, { t })
+      const { pos, vel, onGround } = s.rewind.snapshots.get(2)!.vehicle!
+      const agreed = { position: { ...pos }, delta: { ...vel }, on_ground: onGround }
+      s.handlePacket('correct_player_move_prediction', correction({ ...agreed, rotation: { x: 0, z: 360 } }))
+      s.tick(p, { t: 4 })
+      assert.strictEqual(p.vehicle!.yaw, 0, 'a full turn is none')
+      s.handlePacket('correct_player_move_prediction', correction({ ...agreed, tick: 3n, rotation: { x: 0, z: 20 } }))
+      s.tick(p, { t: 5 })
+      assert.strictEqual(p.vehicle!.yaw, 20)
+    })
+
+    it('is dropped without a predicted vehicle, before the history, or of a tick before the mount', () => {
       const s = session()
       const walker = player()
       const c = { tick: 2, x: 1, y: 0, z: 0, dx: 0, dy: 0, dz: 0, onGround: true }
@@ -435,7 +449,7 @@ describe('bedrock network/session', () => {
       const p = player([0.5, 0, 0.5], { vehicle: boat(0.5) })
       s.rewind.push({ t: 1 })
       s.rewind.snapshot(1, player())
-      assert.strictEqual(s.vehicleCorrectionFiles(p, { ...c, tick: 1 }), true, 'a frame from before the mount')
+      assert.strictEqual(s.vehicleCorrectionFiles(p, { ...c, tick: 1 }), false, 'a frame from before the mount')
       s.rewind.reset(5)
       assert.strictEqual(s.vehicleCorrectionFiles(p, c), false)
       assert.strictEqual(s.vehicleCorrectionFiles({ ...p, vehicle: { ...boat(0.5), predicted: false } }, c), false)

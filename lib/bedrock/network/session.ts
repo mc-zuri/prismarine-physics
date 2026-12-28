@@ -25,6 +25,8 @@ const CALM_ROLL = 0.99999994
 const FAR_TELEPORT = 16
 // A correction that agrees with the history within this squared distance (position and velocity) changes nothing.
 const DIVERGENCE = f(0.0000099999997)
+// How far a vehicle's turn may differ from the frame's, in degrees.
+const TURNED = 0.01
 
 // What the session needs of the physics object.
 export interface SessionPhysics {
@@ -56,7 +58,7 @@ export interface TickFrame extends Frame {
 }
 
 // A movement correction with the tick it is stamped for.
-export interface StampedCorrection extends MoveCorrection { tick: number, dx: number, dy: number, dz: number }
+export interface StampedCorrection extends MoveCorrection { tick: number, dx: number, dy: number, dz: number, yaw?: number | undefined }
 // A movement attribute with its tick: the value without the sprint boost, and the current one.
 export interface StampedAttribute { tick: number, walk: number, current: number, inferBase?: boolean }
 // Restated actor flags with their tick.
@@ -282,21 +284,24 @@ export class BedrockSession {
       vehicle.box = undefined
       vehicle.vel.set(f(correction.dx), f(correction.dy), f(correction.dz))
       vehicle.onGround = correction.onGround
+      if (correction.yaw !== undefined) vehicle.yaw = f(correction.yaw)
     })
   }
 
-  // Whether a vehicle correction is filed: as a player's, against the vehicle of the frame of its tick.
+  // Whether a vehicle correction is filed: as a player's, against the vehicle of the frame of its tick, its turn too;
+  // not one of a tick before the player rode (1.26.51.1 protocol.horse_jump).
   vehicleCorrectionFiles (state: Player, correction: StampedCorrection): boolean {
     if (!state.vehicle || !state.vehicle.predicted) return false
     const oldest = Math.max(this.rewind.oldest, this.rewind.current - this.rewind.history + 1)
     if (correction.tick < oldest) return false
     const vehicle = this.rewind.snapshots.get(correction.tick)?.vehicle
-    if (!vehicle) return true
+    if (!vehicle) return false
     const position = { x: f(correction.x), y: f(correction.y), z: f(correction.z) }
     const velocity = { x: f(correction.dx), y: f(correction.dy), z: f(correction.dz) }
     return !!vehicle.onGround !== !!correction.onGround ||
       distanceSquared(position, vehicle.pos) > DIVERGENCE ||
-      distanceSquared(velocity, vehicle.vel) > DIVERGENCE
+      distanceSquared(velocity, vehicle.vel) > DIVERGENCE ||
+      (correction.yaw !== undefined && Math.abs(((correction.yaw - vehicle.yaw) % 360 + 540) % 360 - 180) > TURNED)
   }
 
   // A glide boost: when it turns the boost on or off, installed on the frame after its tick and every tick since
@@ -432,7 +437,7 @@ export class BedrockSession {
       case 'correct_player_move_prediction': {
         const vehicle = params.prediction_type === 'vehicle' || params.prediction_type === 1
         if (!vehicle && params.prediction_type !== undefined && params.prediction_type !== 'player' && params.prediction_type !== 0) return false
-        const correction: StampedCorrection = { tick: Number(params.tick), x: params.position.x, y: params.position.y, z: params.position.z, dx: params.delta.x, dy: params.delta.y, dz: params.delta.z, onGround: !!params.on_ground }
+        const correction: StampedCorrection = { tick: Number(params.tick), x: params.position.x, y: params.position.y, z: params.position.z, dx: params.delta.x, dy: params.delta.y, dz: params.delta.z, onGround: !!params.on_ground, ...(vehicle && params.rotation && { yaw: params.rotation.z }) }
         if (vehicle) this.schedule(state => { if (this.vehicleCorrectionFiles(state, correction)) this.correctVehicle(state, correction) })
         else this.schedule(state => { if (this.correctionFiles(correction, state)) this.correct(state, correction) })
         return true
