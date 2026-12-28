@@ -237,6 +237,15 @@ describe('bedrock network/predicted-movement', () => {
     assert.deepStrictEqual(pm.step(pos(5), at.rot).pos, pos(5))
   })
 
+  it('moves the rotation before the step by the rounding of the wrap', () => {
+    const pm = new PredictedMovement({ sequence: { next: 0 } })
+    pm.interpolator = { pos: pos(0), rot: { x: 0, y: -30.9375 }, headYaw: 0, positionSteps: 0, rotationSteps: 3, headYawSteps: 0 }
+    const { rot, rotPrev } = pm.step(pos(0), { x: 0, y: -59.21875 })
+    // -49.791664 before the wrap
+    assert.strictEqual(rot.y, f(-49.791656494140625))
+    assert.strictEqual(rotPrev.y, f(-59.21874237060547))
+  })
+
   it('clones without sharing the history', () => {
     const pm = cartOnTicks(1, 4)
     const copy = pm.clone()

@@ -513,8 +513,9 @@ export class PredictedMovement {
   }
 
   // MovementInterpolatorSystem::tickClient: the entity stepped towards the target (the last step lands on it), z then
-  // x then y; the rotation likewise. Returns the new position and rotation.
-  step(pos: Vec3Like, rot: Rot2): { pos: Vec3Like; rot: Rot2 } {
+  // x then y; the rotation likewise. Returns the new position and rotation, and the rotation before it: Actor::setRot
+  // moves that by what the wrap takes from the new one, its rounding too.
+  step(pos: Vec3Like, rot: Rot2): { pos: Vec3Like; rot: Rot2; rotPrev: Rot2 } {
     const it = this.interpolator;
     let next = { x: pos.x, y: pos.y, z: pos.z };
     const steps = it.positionSteps;
@@ -529,15 +530,17 @@ export class PredictedMovement {
       it.positionSteps = steps - 1;
     }
     let nextRot = { x: rot.x, y: rot.y };
+    let rotPrev = { x: rot.x, y: rot.y };
     const rotSteps = it.rotationSteps;
     if (rotSteps > 0) {
       const t = f(1 / rotSteps);
       const target = rotSteps === 1 ? it.rot : { x: lerpRotation(rot.x, it.rot.x, t), y: lerpRotation(rot.y, it.rot.y, t) };
       // (Actor::setRot keeps the rotation wrapped)
       nextRot = { x: wrapDegrees(target.x), y: wrapDegrees(target.y) };
+      rotPrev = { x: wrapDegrees(f(f(nextRot.x - target.x) + rot.x)), y: wrapDegrees(f(f(nextRot.y - target.y) + rot.y)) };
       it.rotationSteps = rotSteps - 1;
     }
-    return { pos: next, rot: nextRot };
+    return { pos: next, rot: nextRot, rotPrev };
   }
 }
 
