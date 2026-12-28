@@ -104,6 +104,20 @@ describe('bedrock network/predicted-movement', () => {
     assert.notStrictEqual(outcomes[0]!.at(-1), 'undecided')
   })
 
+  it('goes to its last item first when it has a rider, before 1.21.0', () => {
+    const goes = [false, true].map(finishes => {
+      const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(1), waits: true, interpolates: false })
+      pm.finishes = finishes
+      assert.strictEqual(pm.clone().finishes, finishes)
+      pm.addMove(pos(1), rot, 0, false, packet(1))
+      pm.addMove(pos(2), rot, 0, false, packet(1) + 100 * MS)
+      const ticks = Array.from({ length: 9 }, (_, i) => pm.tickNextPosition(packet(3) + i * 30 * MS))
+      return [ticks.filter(({ setPos }) => setPos).at(-1)!.setPos!.x, ticks.at(-1)!.outcome]
+    })
+    assert.ok((goes[0]![0] as number) < 2, String(goes[0]))
+    assert.deepStrictEqual(goes[1], [2, 'undecided'])
+  })
+
   it('is done with a start that it has lerped back from by more than the way to the next item, before 1.21.0', () => {
     const left = [false, true].map(waits => {
       const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(10), waits })

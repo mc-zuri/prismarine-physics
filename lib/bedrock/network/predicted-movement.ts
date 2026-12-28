@@ -179,6 +179,8 @@ export class PredictedMovement {
   interpolator: Interpolator = newInterpolator();
   // the interpolator follows a vehicle its rider controls (mPlayerControlServerVehicle): a dismount leaves from its target
   playerControl = false;
+  // a boat before 1.21.0 that has a rider goes to its last item before it stays there
+  finishes = false;
   // the head yaw the last lerp reached (a mob's interpolator takes it; this follower keeps it only for the caller)
   lerpedHeadYaw = 0;
 
@@ -204,6 +206,7 @@ export class PredictedMovement {
       return c;
     };
     copy.disabled = this.disabled;
+    copy.finishes = this.finishes;
     copy.items = this.items.map((it) => item(it)!);
     copy.pending = [...this.pending];
     copy.lastStart = item(this.lastStart);
@@ -425,7 +428,7 @@ export class PredictedMovement {
       end = item;
       if (item.time >= edge) break;
     }
-    if (this.waits && (end ? start === this.lastStart && edge === start.time : this.lastEnd)) {
+    if (this.waits && (end ? start === this.lastStart && edge === start.time : this.lastEnd && !(this.finishes && this.completedSeq < this.lastEnd.seq))) {
       if (!end) this.pruneHistory(start.seq);
       return { outcome: 'undecided' };
     }
