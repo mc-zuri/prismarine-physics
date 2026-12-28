@@ -172,6 +172,8 @@ export interface BedrockState {
 
   // the previous tick's input, as the triggers read it
   wasJumping?: boolean | undefined
+  // the same a tick earlier, for a ride that goes by the last tick's input
+  wasJumpingBefore?: boolean | undefined
   wasChangeHeight?: boolean | undefined
   wasSneaking?: boolean | undefined
   wasRunning?: boolean | undefined
@@ -449,6 +451,8 @@ export interface Ctx {
   boatFastMath?: boolean | undefined
   // before 1.21.130 (seen from 1.20.60 to 1.21.124, not on 1.26.10): both paddles of a boat turn it alike
   boatTurnsEven?: boolean | undefined
+  // before 1.19.10 a boat or a horse goes by the rider's input of the tick before
+  rideLagsInput?: boolean | undefined
   // from 1.26.60: entering water no longer clears the logical sneak key
   waterKeepsSneak?: boolean | undefined
   // 1.21.80: a swimmer's sprint also stops when the move no longer holds it

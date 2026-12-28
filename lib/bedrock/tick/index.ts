@@ -99,9 +99,11 @@ function travelPhase (ctx: Ctx, entity: Simulated, tick: TickState): boolean {
 
 // A tick in a vehicle: the rider's input steers a boat or horse it controls (as the client predicts it), and the rider
 // sits in its seat; it neither walks nor collides itself.
-function rideTick (ctx: Ctx, entity: Simulated): void {
+function rideTick (ctx: Ctx, entity: Simulated, last: Pick<Simulated['bedrock'], 'input' | 'keys'>): void {
   const vehicle = entity.vehicle!
   decideRiderSprint(ctx, entity)
+  const { input: now, keys, wasJumping, wasJumpingBefore } = entity.bedrock
+  if (ctx.rideLagsInput && last.input) Object.assign(entity.bedrock, { ...last, wasJumping: wasJumpingBefore })
   // where the rider was at the start of the tick: its box stands there until the next
   entity.bedrock.seatedAt = (entity.bedrock.riding && entity.bedrock.boxedAt) || { x: entity.pos.x, y: entity.pos.y, z: entity.pos.z }
   // on the first tick ridden the rider's input has not reached the boat yet: its paddles row with nothing pressed (each
@@ -109,6 +111,7 @@ function rideTick (ctx: Ctx, entity: Simulated): void {
   const input = entity.bedrock.riding ? { move: entity.bedrock.input!.move, up: !!entity.bedrock.keys!.up } : { move: entity.bedrock.input!.move, up: false, rowing: [false, false] as [boolean, boolean] }
   if (vehicle.predicted && isHorse(vehicle.kind)) simulateHorse(ctx, vehicle, entity)
   else if (vehicle.predicted) simulateBoat(ctx, vehicle, input, bigWaveRoll(entity))
+  Object.assign(entity.bedrock, { input: now, keys, wasJumping })
   const seat = riderSeat(vehicle, seatPosition(vehicle, true), ctx.trig.table)
   entity.pos.set(seat.x, f(seat.y - f(ctx.settings.eyeHeight)), seat.z)
   // the box of a boat's rider is on the seat as the boat's yaw turns it, not as the frames draw it
@@ -138,14 +141,14 @@ function bigWaveRoll (entity: Simulated): (() => number) | undefined {
 // Simulates one tick of the player in place and returns it.
 export function simulatePlayer (ctx: Ctx, player: Player): Player {
   const { tick, entity } = beginTick(ctx, player)
-  const lastMove = entity.bedrock.input?.move ?? { x: 0, z: 0 }
+  const last = { input: entity.bedrock.input, keys: entity.bedrock.keys }, lastMove = last.input?.move ?? { x: 0, z: 0 }
   readInput(entity, tick, !!ctx.waterKeepsSneak, !!ctx.sneakFactorFresh)
   if (!ctx.autoJumpAnyStep) autoJumpInWater(ctx, entity, tick, lastMove)
   // (the auto jump the last move asked for is this tick's: taken by readInput; a tick that does not move asks for none)
   entity.bedrock.autoJumpNext = false
   if (entity.vehicle) {
     entity.bedrock.actions = new Set()
-    rideTick(ctx, entity)
+    rideTick(ctx, entity, last)
     return entity
   }
   entity.bedrock.riding = false

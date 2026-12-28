@@ -218,6 +218,31 @@ describe('bedrock tick/vehicle', () => {
     assert.deepStrictEqual([seated.pos.x, seated.pos.y, seated.pos.z], [f(2.25), f(f(f(f(3 + f(0.9)) + eye) + f(0.001)) - eye), f(-1.5)])
   })
 
+  it('before 1.19.10 goes by the input of the tick before, and leaves the rider where the last tick has put it', () => {
+    const goes = (rideLagsInput: boolean): number[] => {
+      const p = player([0.5, 1, 0.5], { vehicle: boat(), bigWaveRoll: () => 0.5 }), c = { ...ctx(FLAT), rideLagsInput }
+      simulatePlayer(c, p)
+      simulatePlayer(c, p)
+      p.control!.forward = true
+      return [1, 2, 3].map(() => { simulatePlayer(c, p); return p.vehicle!.vel.z })
+    }
+    const [now, late] = [goes(false), goes(true)]
+    assert.ok(now[0] !== 0 && late[0] === 0, 'the key is not read yet')
+    assert.strictEqual(late[1], now[0], 'a tick later it goes the same way')
+    // the leap of a horse too
+    const rider = player([0.5, 1, 0.5], { vehicle: { ...boat({ kind: 'horse', pos: new Vec3(0.5, 0, 0.5) }), movementSpeed: 0.2, jumpStrength: 0.7 } }), c = { ...ctx(FLAT), rideLagsInput: true }
+    const rises: boolean[] = []
+    for (let i = 0; i < 12; i++) {
+      rider.control!.jump = i > 0 && i < 9
+      simulatePlayer(c, rider)
+      rises.push(rider.vehicle!.vel.y > 0)
+    }
+    assert.strictEqual(rises.indexOf(true), 10, 'let go in the ninth')
+    const seated = player([0.5, 1, 0.5], { vehicle: boat(), bedrock: { seatedAt: { x: 2.25, y: 3, z: -1.5 } } as any })
+    dismount({ ...ctx(EMPTY), rideLagsInput: true }, seated)
+    assert.deepStrictEqual([seated.pos.x, seated.pos.z], [0.5, 0.5])
+  })
+
   it('leaves the rider of a chest boat over water where its box was, on the seat turned by the yaw alone', () => {
     const v = boat({ kind: 'chest_boat', pos: new Vec3(0.5, 5, 0.5), vel: new Vec3(0, 0, -0.4), yaw: 270, seat: { x: 0.2, y: f(1.02001), z: 0 }, onGround: false })
     const rider = player([0.5, 6, 0.5], { vehicle: v })

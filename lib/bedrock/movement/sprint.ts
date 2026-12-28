@@ -129,6 +129,7 @@ export function tickTriggerTimers (st: BedrockState): void {
 
 // What the next tick's triggers see as the previous input.
 export function storePreviousInput (st: BedrockState, input: CookedInput): void {
+  st.wasJumpingBefore = st.wasJumping
   st.wasJumping = input.jumping
   st.wasChangeHeight = input.keys.changeHeight
   st.wasSneaking = input.sneaking
