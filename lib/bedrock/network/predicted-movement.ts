@@ -93,7 +93,9 @@ export interface PredictedMovementOptions {
   interpolates?: boolean;
   // the fast-math builds before 1.26.20: the window's gap over 50 ms is taken as the gap times 0.02
   fastMath?: boolean;
-  // before 1.21.0: a start that the window's edge has not reached yet is waited for, not lerped back from
+  // before 1.21.0 the entity stays where it is when there is nothing new to go to: while the edge is held at the item
+  // that the last lerp started from, and when it is past the last one; and a lerp from far before its start is done with
+  // that start
   waits?: boolean | undefined;
   // the client keeps the history (default): without it (from 1.26.60) each move only sets where the interpolator heads
   history?: boolean;
@@ -330,6 +332,15 @@ export class PredictedMovement {
     this.lastEnd = null;
   }
 
+  // What a boat that the client had of its own before 1.20.60 does when its rider leaves it: the moves are forgotten, but
+  // not when the last one came.
+  forget(): void {
+    this.items = [];
+    this.pending = [];
+    this.lastStart = null;
+    this.lastEnd = null;
+  }
+
   // One tick of PredictedMovementSystem for the entity at `now` (the tick's clock read). `clientPredicted`: its rider
   // simulates it (the history is reset); `playerControl`: its rider controls it though the server moves it. The tick
   // after the client stopped simulating it, its own position goes into the history first. Returns what the lerp
@@ -414,6 +425,10 @@ export class PredictedMovement {
       end = item;
       if (item.time >= edge) break;
     }
+    if (this.waits && (end ? start === this.lastStart && edge === start.time : this.lastEnd)) {
+      if (!end) this.pruneHistory(start.seq);
+      return { outcome: 'undecided' };
+    }
     if (!end && this.lastEnd && items.length > 0) {
       let i = 0;
       while (i < items.length && isBefore(at(i), this.lastEnd) && !at(i).validStart) i++;
@@ -446,7 +461,7 @@ export class PredictedMovement {
       const span = toMs(t1 - t0);
       const lo = toMs(edge - t0);
       let ratio = 1;
-      if (lo <= span) ratio = f(f(this.waits ? Math.max(lo, 0) : lo) / f(span));
+      if (lo <= span) ratio = f(f(lo) / f(span));
       // (two items less than a millisecond apart are not lerped across)
       factor = t1 - t0 + 999_999 >= 1_999_999 || t1 - t0 + 999_999 < 0 ? ratio : 1;
     }
@@ -481,7 +496,7 @@ export class PredictedMovement {
     it.rotationSteps = this.interpolates ? 3 : 0;
     this.lerpedHeadYaw = f(start.headYaw + dHead);
     this.count((start.motion ? 2 : 0) + (end.motion ? 1 : 0));
-    this.completedSeq = start.seq + (f(factor + f(1.1920929e-7)) < 1 ? 0 : 1);
+    this.completedSeq = start.seq + (f((this.waits ? Math.abs(factor) : factor) + f(1.1920929e-7)) < 1 ? 0 : 1);
     this.lastStart = start;
     this.lastEnd = end;
     if (!this.interpolates) return { outcome: 'interpolated', setPos: { ...it.pos }, setRot: { x: wrapDegrees(it.rot.x), y: wrapDegrees(it.rot.y) } };

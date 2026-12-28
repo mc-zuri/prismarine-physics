@@ -82,6 +82,17 @@ describe('bedrock tick/vehicle', () => {
     assert.deepStrictEqual([old.boat!.localTick - fresh.boat!.localTick, waved > 0.9 && waved < 1.1], [20, true], 'its clocks run from its age')
   })
 
+  it('has the speed of its floating when it is boarded, but not where the vehicles have their tick first', () => {
+    const water = worldOf({ '0,0,0': 'water', '0,-1,0': 'water' })
+    const heights = [false, true].map(vehiclesFirst => {
+      const waiting = boat({ pos: new Vec3(0.5, 0.9, 0.5), onGround: false, age: 20 })
+      simulateBoat({ ...ctx(water), vehiclesFirst }, waiting, { move: { x: 0, z: 0 }, up: false }, () => 0.5)
+      return waiting.pos.y
+    })
+    assert.strictEqual(heights[1], f(0.9))
+    assert.notStrictEqual(heights[0], heights[1])
+  })
+
   it('reads its buoyancy settings from the entity data as it changes, the wave timer running on', () => {
     const v = boat({ buoyancyData: '{"movement_type":"none"}' })
     simulateBoat(ctx(FLAT), v, { move: { x: 0, z: 0 }, up: false }, () => 0.5)

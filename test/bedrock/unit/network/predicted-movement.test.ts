@@ -90,15 +90,41 @@ describe('bedrock network/predicted-movement', () => {
     assert.strictEqual(pm.clone().interpolates, false)
   })
 
-  it('waits for a start that the edge has not reached, before 1.21.0', () => {
-    const heads = [false, true].map(waits => {
+  it('stays when there is nothing new to go to, before 1.21.0', () => {
+    const outcomes = [false, true].map(waits => {
+      const pm = new PredictedMovement({ sequence: { next: 0 }, waits })
+      assert.strictEqual(pm.clone().waits, waits)
+      for (let t = 1; t <= 5; t++) {
+        pm.addMove(pos(t), rot, 0, false, packet(t))
+        pm.tickNextPosition(tick(t))
+      }
+      return [6, 7, 8, 9].map(t => pm.tickNextPosition(tick(t)).outcome)
+    })
+    assert.strictEqual(outcomes[1]!.at(-1), 'undecided')
+    assert.notStrictEqual(outcomes[0]!.at(-1), 'undecided')
+  })
+
+  it('is done with a start that it has lerped back from by more than the way to the next item, before 1.21.0', () => {
+    const left = [false, true].map(waits => {
       const pm = new PredictedMovement({ sequence: { next: 0 }, time: packet(10), waits })
       pm.addMove(pos(4), rot, 0, false, packet(10))
-      pm.addMove(pos(5), rot, 0, false, packet(11))
-      pm.tickNextPosition(tick(11))
-      return Math.sign(pm.clone().interpolator.pos.x - pos(4).x) + Number(pm.clone().waits)
+      pm.addMove(pos(5), rot, 0, false, packet(10) + 10 * MS)
+      pm.tickNextPosition(tick(10))
+      return pm.items.length
     })
-    assert.deepStrictEqual(heads, [-1, 1])
+    assert.deepStrictEqual(left, [2, 1])
+  })
+
+  it('forgets the moves of before a ride, but not when the last one came', () => {
+    const pm = new PredictedMovement({ sequence: { next: 0 } })
+    for (let t = 1; t <= 4; t++) {
+      pm.addMove(pos(t), rot, 0, false, packet(t))
+      pm.tickNextPosition(tick(t))
+    }
+    const last = pm.runtime.lastMoveTime
+    pm.forget()
+    assert.deepStrictEqual([pm.items, pm.lastStart, pm.lastEnd, pm.runtime.lastMoveTime], [[], null, null, last])
+    assert.strictEqual(pm.tickNextPosition(tick(5)).outcome, 'not-enough-history')
   })
 
   it('needs a start item at or before the edge, or exactly two items', () => {
