@@ -200,8 +200,9 @@ export interface BedrockState {
   eyeOffsetPrev?: number | undefined
   // how far the player has fallen since it last stood, swam, climbed or flew
   fallDistance?: number | undefined
-  // the push of the flow in the tick that enters water (flowOnEntry): the splash is as loud as the speed with it
-  entryFlow?: Vec3Like | undefined
+  // what the player moved in the tick that enters water, with the push of the flow (flowOnEntry): the splash is as
+  // loud as that
+  entrySpeed?: Vec3Like | undefined
   // the ticks until the next look for dolphins, and the boost one gave (ticks left; -1 without end)
   dolphinScanTimer?: number | undefined
   dolphinBoost?: number | undefined
