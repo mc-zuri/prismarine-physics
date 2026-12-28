@@ -255,7 +255,8 @@ export function simulateHorse (ctx: Ctx, vehicle: Vehicle, rider: Simulated): vo
   // landing ends the leap and the rearing
   if (vehicle.onGround && !wasOnGround) {
     horse.jumpPendingScale = 0
-    horse.standing = false
+    // (before 1.20.60 the server ends the rearing)
+    if (!ctx.seatRears) horse.standing = false
   }
   standAnimation(horse)
 }

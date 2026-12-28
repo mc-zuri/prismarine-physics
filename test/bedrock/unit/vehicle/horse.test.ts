@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { Vec3 } from 'vec3'
 import { buildPlayerAuthInput } from '../../../../lib/bedrock/network/input-packet.ts'
 import { simulatePlayer } from '../../../../lib/bedrock/tick/index.ts'
-import { seatPosition, type Vehicle } from '../../../../lib/bedrock/tick/vehicle.ts'
+import { dismount, seatPosition, type Vehicle } from '../../../../lib/bedrock/tick/vehicle.ts'
 import { groundSpeed, horseBox, isHorse, jumpPendingScale, newHorseState, riderJumpCharge, riderSeat, steer } from '../../../../lib/bedrock/vehicle/horse.ts'
 import type { BedrockState, Player } from '../../../../lib/bedrock/types.ts'
 import { ctx, FLAT, player, worldOf } from '../helpers.ts'
@@ -92,6 +92,21 @@ describe('bedrock vehicle/horse', () => {
     assert.deepStrictEqual([v.horse!.standing, v.horse!.jumpPendingScale], [true, 0])
     for (let i = 0; i < 30 && !v.onGround; i++) simulatePlayer(ctx(FLAT), p)
     assert.deepStrictEqual([v.pos.y, v.onGround, v.horse!.standing], [0, true, false])
+  })
+
+  it('before 1.20.60 rears on after it has landed, and its rider gets off from where that has moved it', () => {
+    const c = { ...ctx(FLAT), seatRears: true }, v = horse(), p = rider(v)
+    p.control = { jump: true }
+    for (let i = 0; i < 12; i++) simulatePlayer(c, p)
+    p.control = {}
+    for (let i = 0; i < 40; i++) simulatePlayer(c, p)
+    assert.deepStrictEqual([v.pos.y, v.onGround, v.horse!.standing], [0, true, true])
+    const lands = (seatRears: boolean): number => {
+      const off = rider(horse({ horse: { ...newHorseState(), standAnimO: 1 } }))
+      dismount({ ...ctx(FLAT), seatRears }, off)
+      return Math.hypot(off.pos.x - 0.5, off.pos.z - 0.5)
+    }
+    assert.notStrictEqual(lands(true), lands(false))
   })
 
   it('steps up a block when ridden', () => {

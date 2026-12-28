@@ -456,6 +456,9 @@ export interface Ctx {
   // until 1.17.10 and from 1.18.10 to 1.19.0: the vehicle has its tick before the rider's keys are read, so who gets off
   // does so from where the last tick has put it
   vehiclesFirst?: boolean | undefined
+  // before 1.20.60 who gets off a rearing horse does so from where that has moved it, and a horse that lands rears until
+  // the caller takes its `standing`
+  seatRears?: boolean | undefined
   // from 1.26.60: entering water no longer clears the logical sneak key
   waterKeepsSneak?: boolean | undefined
   // 1.21.80: a swimmer's sprint also stops when the move no longer holds it

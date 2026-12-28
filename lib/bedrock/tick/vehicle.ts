@@ -15,7 +15,7 @@ import { applyLiquidFlow } from '../world/liquids.ts'
 import { blockAt, blockName } from '../world/blocks.ts'
 import { dragsDown } from '../world/bubble-columns.ts'
 import { capMoveSpeed, clampMoveLength } from './move.ts'
-import type { HorseState } from '../vehicle/horse.ts'
+import { riderSeat, type HorseState } from '../vehicle/horse.ts'
 
 // A vehicle the player rides: the server's entity, and when the player steers a boat, the boat's own state.
 export interface Vehicle {
@@ -191,7 +191,8 @@ export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
     if (entity.bedrock) entity.bedrock.aabb = undefined
     return
   }
-  const seat = seatPosition(vehicle)
+  // (before 1.20.60 a horse that rears has its rider moved back with it)
+  const seat = ctx.seatRears ? riderSeat(vehicle, seatPosition(vehicle), ctx.trig.table) : seatPosition(vehicle)
   const eye = f(ctx.settings.eyeHeight)
   const w = f(ctx.settings.playerHalfWidth)
   const feetY = f(seat.y - eye)
