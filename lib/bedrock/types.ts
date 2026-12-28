@@ -450,6 +450,9 @@ export interface Ctx {
   // before 1.26.20: the fast-math boat (the right paddle's turn folded to one product, the heading in radians through
   // the paired routine; the wave timer's twentieth by the double 0.05, the bobbing wave as half the sine plus 0.6)
   boatFastMath?: boolean | undefined
+  // before 1.21.0: the push out of a block goes by the inverse of the way's length, and the sweep has no minimum
+  // depenetration for a player stuck in one
+  freesByInverse?: boolean | undefined
   // before 1.21.0: how often a boat that rises into the player lifts it before the player falls through (until 1.19.50
   // two ticks running, from 1.19.60 never)
   boatsLift?: 'twice' | 'never' | undefined

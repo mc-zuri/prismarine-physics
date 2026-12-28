@@ -64,7 +64,7 @@ function moveTowardsClosestSpace (ctx: Ctx, entity: Simulated, tick: TickState):
   // (nor while a server move is still interpolating: a piston's push carries the player into its arm)
   if (entity.bedrock.interpolation && entity.bedrock.interpolation.steps !== 0) return
   const box = entity.bedrock.aabb!
-  pushTowardsClosestSpace(box, collisionBoxes({ getBlock: ctx.world.getBlock.bind(ctx.world) }, closestSpaceReach(box)), entity.vel)
+  pushTowardsClosestSpace(box, collisionBoxes({ getBlock: ctx.world.getBlock.bind(ctx.world) }, closestSpaceReach(box)), entity.vel, ctx.freesByInverse)
 }
 
 // A teleport tick ends after the jump: the travel, the move and what follows are skipped (the blocks the player is

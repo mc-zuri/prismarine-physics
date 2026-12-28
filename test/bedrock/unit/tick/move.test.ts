@@ -1,8 +1,9 @@
 import assert from 'node:assert'
 import { Vec3 } from 'vec3'
+import { Box } from '../../../../lib/bedrock/math/box.ts'
 import { beginTick } from '../../../../lib/bedrock/tick/begin.ts'
 import { readInput } from '../../../../lib/bedrock/tick/intent.ts'
-import { capMoveSpeed, clampMoveLength, landingBounce, requestMove, settleCollisions, slowDown, sweepMove } from '../../../../lib/bedrock/tick/move.ts'
+import { capMoveSpeed, clampMoveLength, landingBounce, moveDepenetrationLimit, requestMove, settleCollisions, slowDown, sweepMove } from '../../../../lib/bedrock/tick/move.ts'
 import type { Player, World } from '../../../../lib/bedrock/types.ts'
 import { ctx, FLAT, player, worldOf } from '../helpers.ts'
 
@@ -104,6 +105,11 @@ describe('bedrock tick/move', () => {
     requestMove(free.c, free.entity, free.tick)
     sweepMove(free.c, free.entity, free.tick)
     assert.strictEqual(free.entity.bedrock.depenetrationBits, 0)
+  })
+
+  it('does not push out who is stuck by less than 0.01 before 1.21.0', () => {
+    const wall = worldOf({ '0,0,0': 'stone' }, null), box = new Box(0.9999, 0, 0.2, 1.5999, 1.8, 0.8)
+    assert.deepStrictEqual([moveDepenetrationLimit(wall, box, 4), moveDepenetrationLimit(wall, box, 4, 'never', true)], [{ x: f(0.01), y: f(0.01), z: f(0.01) }, { x: 0, y: 0, z: 0 }])
   })
 
   it('stops the blocked axes and lands on a floor', () => {

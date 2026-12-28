@@ -21,6 +21,14 @@ describe('bedrock movement/closest-space', () => {
     assert.deepStrictEqual([v.x, v.z], [f(0.0351052247), f(0.0936355814)])
   })
 
+  it('normalises the way out by the inverse of its length before 1.21.0', () => {
+    const [v, old] = [vel(), vel()]
+    const box = player(f(16.1), 0, 0.5)
+    pushTowardsClosestSpace(box, [cube(15, 0, 0)], v)
+    pushTowardsClosestSpace(box, [cube(15, 0, 0)], old, true)
+    assert.deepStrictEqual([v.x, old.x], [f(0.1), 0.09999999403953552])
+  })
+
   it('does nothing outside every block', () => {
     const v = vel(0.5, 0.5)
     pushTowardsClosestSpace(player(5, 0, 5), [cube(0, 0, 0)], v)

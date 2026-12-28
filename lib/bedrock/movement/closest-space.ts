@@ -25,7 +25,8 @@ export function closestSpaceReach (box: BoxLike): Box {
 
 // Pushes `vel` (x and z only) away from the block boxes `shapes` (those near the player's `box`) that it is inside:
 // from their mean centre toward the player's, turned back on an axis a block blocks (and dropped when both ways are).
-export function pushTowardsClosestSpace (box: BoxLike, shapes: readonly BoxLike[], vel: Vec3Like): void {
+// `byInverse`: before 1.21.0 the way out is normalised by the inverse of its length.
+export function pushTowardsClosestSpace (box: BoxLike, shapes: readonly BoxLike[], vel: Vec3Like, byInverse = false): void {
   const at = new Box(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
   const inside = shapes.filter(shape => at.intersects(shape))
   if (!inside.length) return
@@ -57,8 +58,9 @@ export function pushTowardsClosestSpace (box: BoxLike, shapes: readonly BoxLike[
   if (blocked(0, signZ)) dz = blocked(0, -signZ) ? 0 : f(-dz)
   if (Math.abs(dx) < EPSILON && Math.abs(dz) < EPSILON) return
   const length = f(Math.sqrt(f(f(dx * dx) + f(dz * dz))))
-  const nx = length < SMALL ? 0 : f(dx / length)
-  const nz = length < SMALL ? dz : f(dz / length)
+  const over = (d: number): number => byInverse ? f(d * f(1 / length)) : f(d / length)
+  const nx = length < SMALL ? 0 : over(dx)
+  const nz = length < SMALL ? dz : over(dz)
   const px = f(nx * PUSH)
   const pz = f(nz * PUSH)
   // each axis takes the push only where it is stronger than the velocity, and no further than the push itself

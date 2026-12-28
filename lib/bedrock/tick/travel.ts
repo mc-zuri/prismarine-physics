@@ -359,9 +359,11 @@ export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: {
   const reachZ = pressed ? Math.sign(requested.z) * AUTO_JUMP_EPSILON : start.z
   const moved = new Box(aabb.minX + reachX, feet + AUTO_JUMP_EPSILON, aabb.minZ + reachZ, aabb.maxX + reachX, aabb.maxY, aabb.maxZ + reachZ)
   const cellTop = Math.floor(feet + AUTO_JUMP_EPSILON) + 1
-  // (the box starts just above the feet: the ground under them is not in its way)
+  // (the box starts just above the feet: the ground under them is not in its way; nor is a block that the player is
+  // stuck in, and pushed out of)
+  const within = new Box(aabb.minX + AUTO_JUMP_EPSILON, feet + AUTO_JUMP_EPSILON, aabb.minZ + AUTO_JUMP_EPSILON, aabb.maxX - AUTO_JUMP_EPSILON, aabb.maxY, aabb.maxZ - AUTO_JUMP_EPSILON)
   let top = -Infinity
-  for (const box of collisionBoxes(ctx.world, moved)) top = Math.max(top, box.maxY)
+  for (const box of collisionBoxes(ctx.world, moved)) if (!within.intersects(box)) top = Math.max(top, box.maxY)
   // (before 1.21.0 any block above the feet within reach: a stair's lower step too)
   const lowest = ctx.autoJumpAnyStep ? feet + AUTO_JUMP_EPSILON : cellTop - AUTO_JUMP_EPSILON
   if (top < lowest || top - feet > AUTO_JUMP_REACH) return false

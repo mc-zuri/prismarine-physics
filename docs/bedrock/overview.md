@@ -135,8 +135,10 @@ bedrock-observer recordings of that client (`Physics` sets them on the tick's co
   its surface up to 1.19.30, 0.06 to at most 0.7 and 0.1 at its surface from 1.19.40;
 - a sweet berry bush that has not grown slows from 1.20.70;
 - auto jump (the client option, `autoJump` on the player): before 1.19.80 a move in water or lava swims up as a held
-  jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach, from 1.21.0 only one
-  reaching to the top of the feet's cell;
+  jump (auto_jumping_in_water); before 1.21.0 it climbs any block above the feet within reach that the player is not
+  stuck in, from 1.21.0 only one reaching to the top of the feet's cell;
+- a player that is stuck in a block: before 1.21.0 the sweep never pushes it out, however little it is inside, and the
+  push toward free space is normalised by the inverse of its length;
 - north_jump is set with the jump key held out of liquids before 1.21.0;
 - the sprint jump's push: its sine's table index comes from the degrees; its cosine's from the radians, from the
   degrees too before 1.16.220;

@@ -194,6 +194,12 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(jumped(pressed))
     })
 
+    it('does not jump before 1.21.0 at a block that it is stuck in', () => {
+      const p = player([0.5, 0, 0.9], { autoJump: true, vel: new Vec3(0, 0, -0.1), isCollidedHorizontally: false })
+      simulatePlayer(ctx(worldOf({ '0,0,1': 'stone' }), { rules: { autoJumpAnyStep: true } }), p)
+      assert.ok(!jumped(p))
+    })
+
     it('does not ask with a block above the one ahead, at a block too high, off the ground or sneaking', () => {
       const roofed = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'top_slab', '0,2,1': 'stone' })), roofed)
