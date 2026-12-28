@@ -19,6 +19,7 @@ import { blockReplaced } from './tick/begin.ts'
 import { simulatePlayer } from './tick/index.ts'
 import { dismount } from './tick/vehicle.ts'
 import type { Ctx, Player, Settings, Vec3Like, World } from './types.ts'
+import { standingOnCell } from './world/blocks.ts'
 import { senseLiquids, type LiquidSense } from './world/liquids.ts'
 
 export { BedrockSession } from './network/session.ts'
@@ -92,6 +93,9 @@ export interface BedrockPhysics extends Settings {
   // a block of the world replaced (its previous block's name): farmland or mud lifts a player standing in what took its
   // place at the start of the next tick
   blockReplaced (entity: Player, pos: Vec3Like, previousName: string): void
+  // the cell of the block the player stands on, which its landing sound names; the one of its eyes when nothing that
+  // collides is 0.2 under its feet, as on a boat
+  standingOn (entity: Player): Vec3Like
   setActorFlags (entity: Player, flags: ActorFlags): void
   senseLiquids (entity: Player, world: World): LiquidSense
   adjustPositionHeight (pos: Vec3Like): void
@@ -197,6 +201,10 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   physics.setActorFlags = (entity, flags) => setActorFlags(entity, flags, physics.playerHalfWidth, sameHeightLeavesBox)
   physics.applyMotion = (entity, motion) => applyMotion(entity, motion)
   physics.blockReplaced = (entity, pos, previousName) => blockReplaced(entity, pos, previousName)
+  physics.standingOn = (entity) => {
+    const { x, y, z } = entity.pos
+    return standingOnCell(world, { x, y: y + physics.eyeHeight, z }, sensingBox(entity, physics))
+  }
   // the liquid state of the coming tick, for a caller deciding its inputs on it
   physics.senseLiquids = (entity, w) => senseLiquids(w, sensingBox(entity, physics))
   // drops the position onto the ground below it (up to one block)

@@ -121,6 +121,12 @@ describe('bedrock physics object', () => {
     assert.strictEqual(p.bedrock!.sneaking, true)
   })
 
+  it('stands on the block 0.2 under its feet, or on the cell of its eyes when nothing collides there', () => {
+    const physics = Physics(registry('1.26.20'), worldOf({ '0,0,0': 'stone', '3,0,0': 'water' }))
+    assert.deepStrictEqual(physics.standingOn(player([0.5, 1, 0.5])), { x: 0, y: 0, z: 0 })
+    assert.deepStrictEqual(physics.standingOn(player([3.5, 1.01, 0.5])), { x: 3, y: 2, z: 0 })
+  })
+
   describe('sensing the liquids of the coming tick', () => {
     const shallow = worldOf({ '0,0,0': 'water' })
     const physics = Physics(registry('1.26.20'), shallow)
