@@ -123,6 +123,8 @@ describe('bedrock vehicle/horse', () => {
     const turned = horse({ yaw: 0, renderYaw: -0.0054931640625, horse: { ...newHorseState(), standAnimO: 1 } })
     turned.pos.x = -20.49759292602539
     assert.strictEqual(riderSeat(turned, seatPosition(turned)).x, -20.49765968322754)
+    const undrawn = horse({ yaw: 90, undrawn: true, horse: { ...newHorseState(), standAnimO: 1 } })
+    assert.strictEqual(riderSeat(undrawn, seatPosition(undrawn)).z, f(0.5 - f(0.7)))
     const calm = horse({ yaw: 0 })
     assert.deepStrictEqual(riderSeat(calm, seatPosition(calm)), seatPosition(calm))
   })

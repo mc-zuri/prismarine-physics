@@ -34,6 +34,8 @@ export interface Vehicle {
   // the rotation the client last drew it at, which only a drawn frame sets: a client that draws none keeps the spawn's,
   // zero (undefined: it draws every tick, at its yaw)
   renderYaw?: number | undefined
+  // the client draws no frames: the rider of a boat or a rearing horse sits as if it had not turned
+  undrawn?: boolean | undefined
   // its buoyancy data (the entity's JSON metadata), where the caller has it
   buoyancyData?: string | undefined
   // the turn rate the mount set it off with (the link's angular velocity), taken when its simulation starts
@@ -219,7 +221,8 @@ export function dismount (ctx: Ctx, entity: Player, byRider = true): void {
 // Where the rider sits: the vehicle's position plus the seat, turned by the vehicle's yaw. `drawn`: where the client's
 // frames seat it, by the vehicle's drawn rotation, which for a boat is a quarter turn on from its yaw.
 export function seatPosition (vehicle: Vehicle, drawn = false): Vec3 {
-  const yaw = drawn && (vehicle.kind === 'boat' || vehicle.kind === 'chest_boat') ? f(vehicle.yaw + 90) : vehicle.yaw
+  const boat = vehicle.kind === 'boat' || vehicle.kind === 'chest_boat'
+  const yaw = boat && vehicle.undrawn ? 0 : boat && drawn ? f(vehicle.yaw + 90) : vehicle.yaw
   const radians = f(yaw * f(0.017453292))
   const sin = f(Math.sin(radians))
   const cos = f(Math.cos(radians))

@@ -121,6 +121,11 @@ describe('bedrock tick/vehicle', () => {
     assert.strictEqual(seat.y, f(f(0.375) + 1))
   })
 
+  it('seats the rider of a boat that no frame has shown as if it had not turned', () => {
+    const seat = seatPosition(boat({ kind: 'chest_boat', seat: { x: 0.2, y: 1, z: 0 }, yaw: -90, undrawn: true }))
+    assert.deepStrictEqual([seat.x, seat.z], [f(0.5 + f(0.2)), 0.5])
+  })
+
   describe('riding', () => {
     it('steers a predicted boat and sits in it, neither walking nor colliding', () => {
       const p = player([0.5, 0, 0.5], { vehicle: boat(), control: { forward: true }, bigWaveRoll: () => 0.5, vel: new Vec3(1, 1, 1), isCollidedVertically: true })

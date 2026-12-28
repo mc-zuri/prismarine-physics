@@ -166,7 +166,7 @@ export function riderSeat (vehicle: Vehicle, seat: Vec3, table?: Float32Array): 
   const anim = vehicle.horse?.standAnimO ?? 0
   if (!(anim > 0)) return seat
   const horizontal = f(STAND_BACK * anim)
-  const yaw = vehicle.renderYaw ?? vehicle.yaw
+  const yaw = vehicle.undrawn ? 0 : vehicle.renderYaw ?? vehicle.yaw
   return new Vec3(f(vehicle.pos.x + f(tableSinRad(f(yaw * DEG_TO_RAD), table) * horizontal)), f(seat.y + f(STAND_RISE * anim)), f(vehicle.pos.z + f(-horizontal * tableCosRad(f(yaw * DEG_TO_RAD), table))))
 }
 
