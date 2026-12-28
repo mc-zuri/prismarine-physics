@@ -150,7 +150,6 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
   // (seen up to 1.20.80, not on 1.21.132; those of before 1.20.60 up to 1.19.80: the physics_features recordings)
   const oldRules = { riptidePitchByDegrees: !versionAtLeast(registry, 1, 18, 0), riptideScalesOnce: old, flowOnEntry: old, rocketBeforeGlide: old, rocketAfterMove: versionAtLeast(registry, 1, 19, 0) && !versionAtLeast(registry, 1, 20, 0), sneakFactorFresh: old, levitationLerps: airSprintLags, waterDragBeforeMove: airSprintLags, fliesAtOnce: airSprintLags, sneaksFlying: !versionAtLeast(registry, 1, 19, 30), noCrawl: !versionAtLeast(registry, 1, 20, 10), boatTurnsEven: !versionAtLeast(registry, 1, 21, 130), rideLagsInput: !versionAtLeast(registry, 1, 19, 10), seatRears: !versionAtLeast(registry, 1, 20, 60), vehiclesFirst: !versionAtLeast(registry, 1, 17, 30) || (versionAtLeast(registry, 1, 18, 10) && !versionAtLeast(registry, 1, 19, 10)), dolphinScanLags: old, dolphinScanRestarts: versionAtLeast(registry, 1, 26, 70) }
   const stepSlides = !versionAtLeast(registry, 1, 17, 0)
-  const slideHoldsJump = !versionAtLeast(registry, 1, 16, 210)
   const jumpCosineByDegrees = !versionAtLeast(registry, 1, 16, 220)
   const swimSprintStopsOnMove = versionAtLeast(registry, 1, 21, 80) && !versionAtLeast(registry, 1, 21, 90)
   const wallKeepsSprint = versionAtLeast(registry, 1, 21, 60) && !versionAtLeast(registry, 1, 21, 70)
@@ -174,7 +173,7 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, slideHoldsJump, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, boatFastMath, waterKeepsSneak, ...oldRules, world: w })
+  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, boatFastMath, waterKeepsSneak, ...oldRules, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)

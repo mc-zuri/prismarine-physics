@@ -369,10 +369,10 @@ export function autoJump (ctx: Ctx, entity: Simulated, tick: TickState, start: {
   if (collisionBoxes(ctx.world, raised).length) return false
   st.input!.jumping = true
   // (before 1.17.0 a block low enough to step onto takes the jump: the step lifts the player, who leaves the ground
-  // without rising; 1.16.201 does not report the jump's start)
+  // without rising; the jump's start is reported)
   if (ctx.stepSlides && top - feet <= ctx.settings.stepHeight) {
     st.slideJump = true
-    if (!ctx.slideHoldsJump) st.actions!.add('startJumping')
+    st.actions!.add('startJumping')
     return false
   }
   jumpFromGround(ctx, entity, tick)

@@ -142,16 +142,13 @@ describe('bedrock tick/index (the tick sequence)', () => {
       assert.ok(p.bedrock!.input!.jumping)
     })
 
-    it('leaves the ground without rising onto a block a step climbs before 1.17.0, reporting the start from 1.16.210', () => {
+    it('leaves the ground without rising onto a block a step climbs before 1.17.0, reporting the start', () => {
       const rules = { autoJumpAnyStep: true, stepSlides: true }
       const p = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules }), p)
       assert.ok(jumped(p))
       assert.ok(p.bedrock!.input!.jumping)
       assert.deepStrictEqual([p.vel.y < 0.1, p.onGround], [true, false], 'no rise, off the ground')
-      const first = walker(0.5, 0.25)
-      simulatePlayer(ctx(worldOf({ '0,0,1': 'bottom_slab' }), { rules: { ...rules, slideHoldsJump: true } }), first)
-      assert.deepStrictEqual([jumped(first), !!first.bedrock!.input!.jumping], [false, true], '1.16.201 does not report it')
       const block = walker(0.5, 0.25)
       simulatePlayer(ctx(worldOf({ '0,0,1': 'stone' }), { rules }), block)
       assert.ok(jumped(block))

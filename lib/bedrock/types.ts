@@ -415,8 +415,6 @@ export interface Ctx {
   sprintLags?: boolean | undefined
   // before 1.17.0: the input reports a step sliding up, 0.4 of what is left of it a tick
   stepSlides?: boolean | undefined
-  // 1.16.201: an auto jump while a step slides up leaves the ground without rising
-  slideHoldsJump?: boolean | undefined
   // before 1.16.220: the sprint jump's cosine is indexed by the degrees, as its sine is
   jumpCosineByDegrees?: boolean | undefined
   // before 1.26.20: the riptide launch's yaw sine and cosine are indexed by the degrees (its pitch's by the radians)
