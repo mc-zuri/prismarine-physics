@@ -139,7 +139,7 @@ export function simulateBoat (ctx: Ctx, vehicle: Vehicle, input: PaddleInput, ro
   }
   vehicle.posPrev = { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z }
   // flowing water pushes the boat, as any entity in it, before the tick's movement
-  applyLiquidFlow(ctx.world, vehicle.box ?? vehicleBox(vehicle), vehicle.vel)
+  applyLiquidFlow(ctx.world, vehicle.box ?? vehicleBox(vehicle), vehicle.vel, ctx.flowFastMath)
   paddle(boat, input)
   const friction = boatFriction(ctx.world, vehicle.pos, !!vehicle.onGround)
   const motion = { vel: vehicle.vel, yaw: vehicle.yaw, yRotD: boat.yRotD }

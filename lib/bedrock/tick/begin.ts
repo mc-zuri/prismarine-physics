@@ -140,6 +140,6 @@ export function beginTick (ctx: Ctx, entity: Player): { tick: TickState, entity:
   const liquids = senseLiquids(ctx.world, aabb)
   entity.isInWater = liquids.isInWater
   entity.isInLava = liquids.isInLava
-  if (!tick.flying) applyLiquidFlow(ctx.world, aabb, vel)
+  if (!tick.flying) applyLiquidFlow(ctx.world, aabb, vel, ctx.flowFastMath)
   return { tick, entity: simulated }
 }

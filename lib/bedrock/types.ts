@@ -427,6 +427,8 @@ export interface Ctx {
   riptideScalesOnce?: boolean | undefined
   // before 1.21.0: entering water, the move ends with the push of its flow
   flowOnEntry?: boolean | undefined
+  // the push of flowing water is normalized by its inverse length
+  flowFastMath?: boolean | undefined
   // before 1.21.0: a firework rocket pushes the glider before the glide, in 1.19 after the move (seen on 1.19.80)
   rocketBeforeGlide?: boolean | undefined
   rocketAfterMove?: boolean | undefined

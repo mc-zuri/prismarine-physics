@@ -179,7 +179,8 @@ export function Physics (registry: Registry, world: World): BedrockPhysics {
     settings.bubbleColumnDrag = { ...settings.bubbleColumnDrag, up: f(0.30000001), maxUp: f(0.40000001) }
     settings.bubbleColumnSurfaceDrag = { ...settings.bubbleColumnSurfaceDrag, up: f(0.029999999) }
   }
-  const ctxFor = (w: World): Ctx => ({ settings: physics, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, boatFastMath, waterKeepsSneak, ...oldRules, world: w })
+  const flowFastMath = !modernRules
+  const ctxFor = (w: World): Ctx => ({ settings: physics, flowFastMath, trig, bounceCorrection: modernRules, stepReportLags, autoJumpInLiquid, noStandOnSlowdown, standOnLags, groundSpeedCubedInDouble, airSprintAcceleration, airSprintLags, youngBushesIdle, autoJumpAnyStep, sprintLags, stepSlides, jumpCosineByDegrees, swimSprintStopsOnMove, wallKeepsSprint, swimAwaitsServer, poseResizesHeight, poseRecentresLate, sneakProbeUnshrunk, bubblesBeforeMove, clientStep, riptideYawByDegrees, glideFastMath, boatFastMath, waterKeepsSneak, ...oldRules, world: w })
 
   physics.simulatePlayer = (entity, w) => simulatePlayer(ctxFor(w), entity)
   physics.dismount = (entity, w = world, byRider = true) => dismount(ctxFor(w), entity, byRider)

@@ -151,6 +151,24 @@ describe('bedrock world/liquids', () => {
       assert.deepStrictEqual(lava, { x: f(0.0035000001), y: 0, z: 0 })
     })
 
+    it('normalizes by the inverse length in the fast-math builds', () => {
+      const differ: number[] = []
+      for (let x = 1; x <= 7; x++) {
+        const cells = { '0,0,0': liquid('water', 0), '1,0,0': liquid('water', x), '0,0,1': liquid('water', 1) }
+        const [exact, fast] = [false, true].map(fastMath => {
+          const vel = { x: 0, y: 0, z: 0 }
+          applyLiquidFlow(worldWith(cells), new Box(0.2, 0, 0.2, 0.8, 1.8, 0.8), vel, fastMath)
+          return vel
+        }) as [Vec3, Vec3]
+        assert.ok(Math.abs(exact.x - fast.x) < 1e-8 && Math.abs(exact.z - fast.z) < 1e-8)
+        if (exact.x !== fast.x || exact.z !== fast.z) differ.push(x)
+      }
+      assert.ok(differ.length > 0)
+      const still = { x: 0, y: 0, z: 0 }
+      applyLiquidFlow(worldWith({ '0,0,0': liquid('water', 0) }), new Box(0.2, 0, 0.2, 0.8, 1.8, 0.8), still, true)
+      assert.ok(Math.abs(still.x) + Math.abs(still.z) < 1e-8)
+    })
+
     it('flows as lava when the box is in lava, ignoring the water around it', () => {
       const cells: Record<string, Block> = { '0,0,0': liquid('lava', 1), '0,1,0': liquid('water', 1), '1,0,0': liquid('lava', 2), '1,1,0': liquid('water', 0) }
       const vel = { x: 0, y: 0, z: 0 }

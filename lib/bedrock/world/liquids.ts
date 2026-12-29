@@ -140,6 +140,14 @@ export function unitOrZero (x: number, y: number, z: number): Vec3Like {
   return { x: f(x / length), y: f(y / length), z: f(z / length) }
 }
 
+// The same as the fast-math builds have it: times the inverse of the length.
+function unitByInverse (x: number, y: number, z: number): Vec3Like {
+  const length = f(Math.sqrt(f(f(z * z) + f(f(y * y) + f(x * x)))))
+  if (!(length >= FLOW_EPSILON)) return { x: 0, y: 0, z: 0 }
+  const inverse = f(1 / length)
+  return { x: f(x * inverse), y: f(y * inverse), z: f(z * inverse) }
+}
+
 // A depth as the flow reads it: a falling cell (8 and up) counts as a source.
 function settled (depth: number): number {
   return depth >= 8 ? 0 : depth
@@ -224,8 +232,9 @@ function flowingBeside (world: World, cells: readonly LiquidCell[], liquid: Liqu
 }
 
 // The push of flowing water or lava on the velocity (lava when the box is in lava, else water). The cells are those of
-// the box shrunk as for sensing: by (0.1, 0.4, 0.1) for lava, (0.001, 0.401, 0.001) for water.
-export function applyLiquidFlow (world: World, aabb: BoxLike, vel: Vec3Like): void {
+// the box shrunk as for sensing: by (0.1, 0.4, 0.1) for lava, (0.001, 0.401, 0.001) for water. The sum is normalized by
+// its inverse length in the fast-math builds (seen on 1.16.201, 1.19.80 and 1.21.50, not on 1.26.51).
+export function applyLiquidFlow (world: World, aabb: BoxLike, vel: Vec3Like, fastMath = false): void {
   const cells: LiquidCell[] = []
   const inLava = scanLiquid(world, shrunk(aabb, 0.1, 0.4), 'lava', cells)
   const inWater = scanLiquid(world, shrunk(aabb, 0.001, 0.401), 'water', inLava ? null : cells)
@@ -242,7 +251,7 @@ export function applyLiquidFlow (world: World, aabb: BoxLike, vel: Vec3Like): vo
     fz = f(fz + flow.z)
   }
   if (!(f(f(fz * fz) + f(f(fy * fy) + f(fx * fx))) > 0)) return
-  const unit = unitOrZero(fx, fy, fz)
+  const unit = fastMath ? unitByInverse(fx, fy, fz) : unitOrZero(fx, fy, fz)
   const scale = FLOW_SCALE[liquid]
   vel.x = f(vel.x + f(unit.x * scale))
   vel.y = f(vel.y + f(unit.y * scale))

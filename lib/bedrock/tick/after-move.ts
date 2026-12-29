@@ -164,7 +164,7 @@ export function velocityAfterMove (ctx: Ctx, entity: Simulated, tick: TickState)
     waterVelocity(entity, tick, ctx)
   } else {
     if (ctx.flowOnEntry && liquidInInnerBox(ctx.world, entity.bedrock.aabb!, isPlayerWaterName)) {
-      applyLiquidFlow(ctx.world, entity.bedrock.aabb!, entity.vel)
+      applyLiquidFlow(ctx.world, entity.bedrock.aabb!, entity.vel, ctx.flowFastMath)
       entity.bedrock.entrySpeed = { x: entity.vel.x, y: entity.vel.y, z: entity.vel.z }
     }
     landVelocity(ctx, entity, tick)

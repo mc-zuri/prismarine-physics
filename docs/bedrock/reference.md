@@ -483,7 +483,7 @@ Water and lava: which cells hold them, whether a box or a point is in them, and 
 - `function depthAt (world: World, x: number, y: number, z: number, liquid: Liquid): number` -- The liquid depth of a cell of that liquid (0 source, 1..7 flowing, 8+ falling), or -1 when the cell holds another.
 - `function unitOrZero (x: number, y: number, z: number): Vec3Like` -- A vector scaled to unit length, or zero when it is shorter than 1e-4.
 - `function cellFlow (world: World, x: number, y: number, z: number, liquid: Liquid): Vec3Like` -- The unit direction a liquid cell flows in.
-- `function applyLiquidFlow (world: World, aabb: BoxLike, vel: Vec3Like): void` -- The push of flowing water or lava on the velocity (lava when the box is in lava, else water). The cells are those of the box shrunk as for sensing: by (0.1, 0.4, 0.1) for lava, (0.001, 0.401, 0.001) for water.
+- `function applyLiquidFlow (world: World, aabb: BoxLike, vel: Vec3Like, fastMath = false): void` -- The push of flowing water or lava on the velocity (lava when the box is in lava, else water). The cells are those of the box shrunk as for sensing: by (0.1, 0.4, 0.1) for lava, (0.001, 0.401, 0.001) for water. The sum is normalized by its inverse length in the fast-math builds (seen on 1.16.201, 1.19.80 and 1.21.50, not on 1.26.51).
 
 ### `world/slowdown-blocks.ts`
 
